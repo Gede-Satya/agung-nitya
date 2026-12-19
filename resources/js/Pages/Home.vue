@@ -1,23 +1,110 @@
 <script setup lang="ts">
-import { ref } from 'vue';
-import { Head, Link, useForm, usePage } from '@inertiajs/vue3';
+import { onBeforeUnmount, onMounted, ref } from 'vue';
+import { Head, Link, useForm } from '@inertiajs/vue3';
+import MercuryHero from '@/Components/MercuryHero.vue';
 import Slider3D, { CategoryItem } from '@/Components/Slider3D.vue';
+
+interface PostSummary {
+  id: number;
+  title: string;
+  slug: string;
+  category: string;
+  excerpt: string | null;
+  cover_image: string | null;
+  published_at: string | null;
+}
 
 const props = defineProps<{
   categories: CategoryItem[];
+  siteSettings?: Record<string, string>;
+  latestPosts?: PostSummary[];
 }>();
 
-const selectedCategory = ref<CategoryItem | null>(null);
+const s = (key: string, fallback: string) => {
+  const val = props.siteSettings?.[key];
+  return val && val.trim().length > 0 ? val : fallback;
+};
 
-function openCategoryModal(cat: CategoryItem) {
-  selectedCategory.value = cat;
+function formatPostDate(str: string | null) {
+  if (!str) return '';
+  return new Date(str).toLocaleDateString('id-ID', {
+    day: 'numeric',
+    month: 'short',
+    year: 'numeric',
+  });
 }
 
-function closeCategoryModal() {
-  selectedCategory.value = null;
+const inquirySent = ref(false);
+const isHeaderScrolled = ref(false);
+const mobileMenuOpen = ref(false);
+
+type NavSectionId = 'hero' | 'pilar' | 'katalog' | 'kontak';
+
+const navItems: { id: NavSectionId; href: string; label: string }[] = [
+  { id: 'hero', href: '#hero', label: 'Beranda' },
+  { id: 'pilar', href: '#pilar', label: 'Layanan' },
+  { id: 'katalog', href: '#katalog', label: 'Katalog' },
+  { id: 'kontak', href: '#kontak', label: 'Kontak' },
+];
+
+const activeSection = ref<NavSectionId>('hero');
+let navClickLockUntil = 0;
+let navSyncTimer: number | null = null;
+
+function resolveSectionFromHref(href: string): NavSectionId | null {
+  if (href === '#' || href === '#hero') return 'hero';
+  if (href === '#pilar' || href === '#layanan') return 'pilar';
+  if (href === '#katalog') return 'katalog';
+  if (href === '#kontak') return 'kontak';
+  return null;
 }
 
-// Inquiry Form
+function clearNavClickLock() {
+  navClickLockUntil = 0;
+}
+
+function updateActiveSection(force = false) {
+  if (!force && performance.now() < navClickLockUntil) return;
+
+  const triggerY = 140;
+  const scrollBottom = window.scrollY + window.innerHeight;
+  const docHeight = document.documentElement.scrollHeight;
+
+  const kontakEl = document.getElementById('kontak');
+  if (
+    (kontakEl && kontakEl.getBoundingClientRect().top <= triggerY) ||
+    (docHeight > window.innerHeight && scrollBottom >= docHeight - 24)
+  ) {
+    activeSection.value = 'kontak';
+    return;
+  }
+
+  const katalogEl = document.getElementById('katalog');
+  if (katalogEl && katalogEl.getBoundingClientRect().top <= triggerY) {
+    activeSection.value = 'katalog';
+    return;
+  }
+
+  const prefersReduced = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+  const trackEl = document.getElementById('hero-pin-track');
+  if (trackEl && !prefersReduced && !trackEl.classList.contains('is-intro-done')) {
+    const scrollable = Math.max(0, trackEl.offsetHeight - window.innerHeight);
+    if (scrollable > 0) {
+      const progress = (window.scrollY - trackEl.offsetTop) / scrollable;
+      activeSection.value = progress >= 0.85 ? 'pilar' : 'hero';
+      return;
+    }
+  }
+
+  const pilarEl = document.getElementById('pilar');
+  if (pilarEl && pilarEl.getBoundingClientRect().top <= triggerY) {
+    activeSection.value = 'pilar';
+    return;
+  }
+
+  activeSection.value = 'hero';
+}
+
 const inquiryForm = useForm({
   name: '',
   agency_name: '',
@@ -32,353 +119,674 @@ function sendInquiry() {
     preserveScroll: true,
     onSuccess: () => {
       inquiryForm.reset();
+      inquirySent.value = true;
     },
   });
 }
 
-function formatPrice(val: number) {
-  if (!val) return 'Hubungi Kami';
-  return new Intl.NumberFormat('id-ID', { style: 'currency', currency: 'IDR', maximumFractionDigits: 0 }).format(val);
+function scrollToSection(href: string) {
+  if (!href.startsWith('#')) return;
+  mobileMenuOpen.value = false;
+
+  const targetSection = resolveSectionFromHref(href);
+  if (targetSection) {
+    activeSection.value = targetSection;
+    navClickLockUntil = performance.now() + 750;
+    if (navSyncTimer !== null) {
+      window.clearTimeout(navSyncTimer);
+    }
+    navSyncTimer = window.setTimeout(() => updateActiveSection(true), 800);
+  }
+
+  if (href === '#' || href === '#hero') {
+    window.scrollTo({ top: 0, behavior: 'smooth' });
+    return;
+  }
+
+  const prefersReduced = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+  const trackEl = document.getElementById('hero-pin-track');
+  if (href === '#pilar' || href === '#layanan') {
+    if (trackEl && !prefersReduced && !trackEl.classList.contains('is-intro-done')) {
+      const settledY = trackEl.offsetTop + Math.max(0, trackEl.offsetHeight - window.innerHeight);
+      window.scrollTo({ top: settledY, behavior: 'smooth' });
+      return;
+    }
+    const pilarEl = document.getElementById('pilar');
+    if (pilarEl) {
+      const top = pilarEl.getBoundingClientRect().top + window.scrollY;
+      window.scrollTo({ top, behavior: 'smooth' });
+      return;
+    }
+  }
+
+  if (trackEl && !trackEl.classList.contains('is-intro-done')) {
+    window.dispatchEvent(new CustomEvent('mercury:complete-intro'));
+  }
+
+  const targetEl = document.querySelector(href);
+  if (targetEl) {
+    const headerOffset = 70;
+    const top = targetEl.getBoundingClientRect().top + window.scrollY - headerOffset;
+    window.scrollTo({ top, behavior: 'smooth' });
+  }
 }
+
+function onWindowScroll() {
+  isHeaderScrolled.value = window.scrollY > 40;
+  updateActiveSection();
+}
+
+function onHashChange() {
+  updateActiveSection(true);
+}
+
+function onDocumentClick(e: MouseEvent) {
+  const target = e.target as HTMLElement | null;
+  const anchor = target?.closest('a[href^="#"]') as HTMLAnchorElement | null;
+  if (!anchor) return;
+  const href = anchor.getAttribute('href');
+  if (!href) return;
+  e.preventDefault();
+  scrollToSection(href);
+}
+
+function onKeyDown(e: KeyboardEvent) {
+  if (e.key === 'Escape') {
+    mobileMenuOpen.value = false;
+  }
+}
+
+onMounted(() => {
+  onWindowScroll();
+  window.requestAnimationFrame(() => updateActiveSection(true));
+  window.addEventListener('scroll', onWindowScroll, { passive: true });
+  window.addEventListener('resize', onWindowScroll, { passive: true });
+  window.addEventListener('hashchange', onHashChange);
+  window.addEventListener('wheel', clearNavClickLock, { passive: true });
+  window.addEventListener('touchstart', clearNavClickLock, { passive: true });
+  window.addEventListener('keydown', onKeyDown);
+  document.addEventListener('click', onDocumentClick);
+
+  const params = new URLSearchParams(window.location.search);
+  const produk = params.get('produk')?.trim();
+  if (produk) {
+    inquiryForm.message = `Mohon informasi penawaran harga dan ketersediaan untuk: ${produk}`;
+  }
+  const initialHash = window.location.hash;
+  if (
+    initialHash === '#katalog' ||
+    initialHash === '#artikel' ||
+    initialHash === '#kontak' ||
+    initialHash === '#pilar' ||
+    initialHash === '#layanan'
+  ) {
+    window.setTimeout(() => scrollToSection(initialHash), 80);
+  }
+});
+
+onBeforeUnmount(() => {
+  if (navSyncTimer !== null) {
+    window.clearTimeout(navSyncTimer);
+    navSyncTimer = null;
+  }
+  window.removeEventListener('scroll', onWindowScroll);
+  window.removeEventListener('resize', onWindowScroll);
+  window.removeEventListener('hashchange', onHashChange);
+  window.removeEventListener('wheel', clearNavClickLock);
+  window.removeEventListener('touchstart', clearNavClickLock);
+  window.removeEventListener('keydown', onKeyDown);
+  document.removeEventListener('click', onDocumentClick);
+});
 </script>
 
 <template>
-  <div class="min-h-screen bg-white text-slate-800 font-sans antialiased selection:bg-blue-600 selection:text-white">
+  <div class="mercury-page-shell min-h-screen font-sans antialiased selection:bg-[#5266eb] selection:text-white">
     <Head title="PT Agung Wijaya Nitya - Penyedia Resmi Katalog Elektronik LKPP" />
 
-    <!-- Top Announcement Bar -->
-    <div class="bg-slate-900 text-slate-300 px-4 py-2 text-xs font-medium text-center border-b border-slate-800 flex items-center justify-center gap-2">
-      <span class="inline-block w-2 h-2 rounded-full bg-emerald-400 animate-pulse"></span>
-      <span>Penyedia Resmi Terverifikasi INAPROC LKPP Republik Indonesia</span>
-      <span class="hidden sm:inline text-slate-500">·</span>
-      <a href="https://katalog.inaproc.id/agung-wijaya-nitya" target="_blank" rel="noopener" class="text-blue-400 hover:underline hidden sm:inline">
-        Buka Etalase INAPROC &rarr;
-      </a>
-    </div>
-
-    <!-- Navigation Bar -->
-    <header class="sticky top-0 z-40 bg-white/90 backdrop-blur-md border-b border-slate-200">
-      <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 h-16 flex items-center justify-between">
-        <!-- Brand Logo -->
-        <a href="#hero" class="flex items-center gap-3">
-          <div class="w-10 h-10 rounded-xl bg-blue-700 text-white font-black flex items-center justify-center text-lg shadow-sm">
-            AN
-          </div>
-          <div>
-            <div class="font-extrabold text-base tracking-tight text-slate-900">Agung Wijaya Nitya</div>
-            <div class="text-[11px] text-slate-500 font-medium">Mitra Pengadaan Pemerintah & B2B</div>
+    <!-- Fixed Mercury Header (Transitions seamlessly Onyx -> Alabaster via --light-t) -->
+    <header
+      id="site-header"
+      :class="['site-header', { 'is-scrolled': isHeaderScrolled }]"
+    >
+      <div class="site-header-inner">
+        <a href="#hero" class="brand-wrap">
+          <img
+            src="/images/logo-awn-transparent.png"
+            alt="Logo PT Agung Wijaya Nitya"
+            width="34"
+            height="34"
+            class="brand-logo"
+          />
+          <div class="brand-copy">
+            <span class="brand-title">{{ s('company_name', 'PT Agung Wijaya Nitya').replace(/^PT\s+/i, '') }}</span>
+            <span class="brand-sub">{{ s('company_tagline', 'PROCUREMENT PARTNER · BADUNG, BALI') }}</span>
           </div>
         </a>
 
-        <!-- Menu Links -->
-        <nav class="hidden md:flex items-center gap-6 text-sm font-semibold text-slate-600">
-          <a href="#katalog" class="hover:text-blue-600 transition-colors">16 Kategori Barang</a>
-          <a href="#keunggulan" class="hover:text-blue-600 transition-colors">Keunggulan & TKDN</a>
-          <a href="#kontak" class="hover:text-blue-600 transition-colors">Hubungi Kami</a>
+        <nav class="header-nav" aria-label="Menu Utama">
+          <a
+            v-for="item in navItems"
+            :key="item.id"
+            :href="item.href"
+            :class="['nav-link', { 'is-active': activeSection === item.id }]"
+            :aria-current="activeSection === item.id ? 'page' : undefined"
+          >
+            {{ item.label }}
+          </a>
         </nav>
 
-        <!-- CTA & Admin Link -->
-        <div class="flex items-center gap-3">
-          <Link 
-            v-if="$page.props.auth?.user"
-            :href="route('admin.dashboard')" 
-            class="px-4 py-2 rounded-xl bg-slate-900 text-white text-xs font-bold hover:bg-slate-800 transition-colors"
-          >
-            Dashboard Admin
-          </Link>
-          <Link 
-            v-else
-            :href="route('login')" 
-            class="px-3 py-1.5 rounded-lg border border-slate-200 text-xs font-semibold text-slate-600 hover:text-slate-900 hover:bg-slate-50"
-          >
-            Login Admin
-          </Link>
-
-          <a 
-            href="#kontak"
-            class="hidden sm:inline-flex items-center gap-2 px-4 py-2 rounded-xl bg-blue-600 hover:bg-blue-700 text-white text-xs font-bold shadow-sm transition-colors"
-          >
-            Konsultasi Pengadaan
+        <div class="header-actions">
+          <a href="#kontak" class="btn-header-quote">
+            <span>Minta Penawaran</span>
           </a>
+          <button
+            type="button"
+            class="mobile-menu-toggle"
+            :aria-expanded="mobileMenuOpen"
+            aria-controls="mobile-nav-menu"
+            @click="mobileMenuOpen = !mobileMenuOpen"
+          >
+            {{ mobileMenuOpen ? 'Tutup' : 'Menu' }}
+          </button>
         </div>
       </div>
+
+      <nav
+        v-if="mobileMenuOpen"
+        id="mobile-nav-menu"
+        class="mobile-nav-panel"
+        aria-label="Menu Utama Mobile"
+      >
+        <a
+          v-for="item in navItems"
+          :key="item.id"
+          :href="item.href"
+          :class="['mobile-nav-link', { 'is-active': activeSection === item.id }]"
+          :aria-current="activeSection === item.id ? 'page' : undefined"
+        >
+          {{ item.label }}
+        </a>
+      </nav>
     </header>
 
-    <!-- Hero Section -->
-    <section id="hero" class="pt-16 pb-12 sm:pt-20 sm:pb-16 bg-gradient-to-b from-slate-50 via-white to-slate-50 border-b border-slate-100">
-      <div class="max-w-5xl mx-auto px-4 text-center space-y-6">
-        <div class="inline-flex items-center gap-2 px-3.5 py-1.5 rounded-full bg-blue-50 border border-blue-200 text-blue-700 text-xs font-bold uppercase tracking-wider">
-          <svg class="w-4 h-4 text-blue-600" fill="currentColor" viewBox="0 0 20 20"><path fill-rule="evenodd" d="M10 18a8 8 0 100-16 8 8 0 000 16zm3.707-9.293a1 1 0 00-1.414-1.414L9 10.586 7.707 9.293a1 1 0 00-1.414 1.414l2 2a1 1 0 001.414 0l4-4z" clip-rule="evenodd"/></svg>
-          Katalog Elektronik INAPROC LKPP Resmi
-        </div>
+    <!-- Mercury Scroll-Scrubbed Canvas Video Hero + Pixel-Locked #pilar Laptop Portal -->
+    <MercuryHero :site-settings="siteSettings" />
 
-        <h1 class="text-3xl sm:text-5xl lg:text-6xl font-black text-slate-900 tracking-tight leading-[1.15]">
-          Penyedia Solusi Teknologi &amp; Fasilitas Resmi Pemerintahan.
-        </h1>
-
-        <p class="text-base sm:text-lg text-slate-600 max-w-3xl mx-auto leading-relaxed">
-          PT Agung Wijaya Nitya menghadirkan 16 kategori barang inti terlengkap dengan jaminan keaslian prinsipal, sertifikasi TKDN resmi, dan kemudahan transaksi melalui e-Katalog LKPP.
-        </p>
-
-        <div class="flex flex-wrap items-center justify-center gap-3 pt-2">
-          <a 
-            href="#katalog" 
-            class="px-6 py-3 rounded-xl bg-blue-600 hover:bg-blue-700 text-white font-bold text-sm shadow-md hover:shadow-lg transition-all"
-          >
-            Jelajahi 16 Kategori Barang &rarr;
-          </a>
-          <a 
-            href="https://katalog.inaproc.id/agung-wijaya-nitya" 
-            target="_blank" 
-            rel="noopener"
-            class="px-6 py-3 rounded-xl border border-slate-300 text-slate-700 hover:bg-slate-100 font-semibold text-sm transition-colors"
-          >
-            Buka INAPROC LKPP ↗
-          </a>
-        </div>
-      </div>
-    </section>
-
-    <!-- 3D Slider Section (Dynamically powered by Laravel Database) -->
-    <section id="katalog" class="py-16 sm:py-24 bg-white border-b border-slate-100">
-      <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
-        <div class="text-center max-w-3xl mx-auto space-y-3 mb-8">
-          <span class="text-xs font-bold text-blue-600 uppercase tracking-wider">
-            KATALOG RESMI LKPP · 16 KATEGORI BARANG INTI
-          </span>
-          <h2 class="text-2xl sm:text-4xl font-black text-slate-900 tracking-tight">
-            Katalog Barang Inti &amp; Jenis-Jenisnya.
-          </h2>
-          <p class="text-sm sm:text-base text-slate-600">
-            16 kategori barang inti resmi terdaftar pada etalase INAPROC LKPP. Klik kartu mana saja (misalnya Kamera, Server, atau UPS) untuk langsung membuka spesifikasi teknis beserta seluruh jenis dan tipenya.
-          </p>
-        </div>
-
-        <!-- The 3D Slider Component -->
-        <Slider3D 
-          :categories="categories" 
-          @select-category="openCategoryModal" 
-        />
-      </div>
-    </section>
-
-    <!-- Category Detail Modal / Popup -->
-    <div 
-      v-if="selectedCategory" 
-      class="fixed inset-0 z-50 overflow-y-auto bg-slate-900/70 backdrop-blur-sm flex items-center justify-center p-4 sm:p-6"
-    >
-      <div class="relative w-full max-w-4xl bg-white rounded-3xl shadow-2xl border border-slate-200 overflow-hidden flex flex-col max-h-[90vh]">
-        <!-- Modal Header -->
-        <div class="px-6 py-4 bg-slate-900 text-white flex items-center justify-between border-b border-slate-800">
-          <div class="flex items-center gap-3">
-            <span class="px-2.5 py-1 rounded bg-blue-600 font-mono font-bold text-xs">
-              {{ selectedCategory.order_label }}
-            </span>
-            <div>
-              <h3 class="font-bold text-base sm:text-lg leading-tight">{{ selectedCategory.title }}</h3>
-              <p class="text-xs text-slate-400">{{ selectedCategory.short_title }}</p>
-            </div>
-          </div>
-          <button 
-            @click="closeCategoryModal" 
-            class="p-2 rounded-lg hover:bg-slate-800 text-slate-400 hover:text-white text-lg font-bold"
-            aria-label="Tutup"
-          >
-            ✕
-          </button>
-        </div>
-
-        <!-- Modal Body Content -->
-        <div class="p-6 overflow-y-auto space-y-6">
-          <!-- Description & Sub-types -->
-          <div class="bg-slate-50 p-5 rounded-2xl border border-slate-100 space-y-3">
-            <p class="text-sm text-slate-700 leading-relaxed">
-              {{ selectedCategory.description }}
-            </p>
-
-            <div v-if="selectedCategory.sub_types_summary?.length" class="pt-2">
-              <div class="text-xs font-bold text-slate-500 uppercase tracking-wider mb-2">
-                Jenis &amp; Sub-Tipe yang Tersedia:
-              </div>
-              <div class="flex flex-wrap gap-2">
-                <span 
-                  v-for="(sub, i) in selectedCategory.sub_types_summary" 
-                  :key="i"
-                  class="px-3 py-1 rounded-full bg-white border border-slate-200 text-xs font-semibold text-slate-700 shadow-sm"
-                >
-                  {{ sub }}
-                </span>
-              </div>
-            </div>
-          </div>
-
-          <!-- Products Listing -->
-          <div>
-            <h4 class="font-bold text-base text-slate-900 mb-4">
-              Daftar Barang Resmi Terdaftar ({{ selectedCategory.products?.length || 0 }} Item)
-            </h4>
-
-            <div v-if="!selectedCategory.products || selectedCategory.products.length === 0" class="text-center py-8 text-slate-400 text-sm bg-slate-50 rounded-xl">
-              Data tipe barang sedang dimutakhirkan. Silakan hubungi admin atau periksa etalase resmi INAPROC.
+    <!-- Main Content Flow directly below #pilar on seamless Alabaster #f4f4f6 -->
+    <main id="main-content" class="bg-[#f4f4f6] text-[#171721]">
+      <!-- 3D Slider Section (Dynamically powered by Laravel Database) -->
+      <section id="katalog" class="py-16 sm:py-24 bg-[#f4f4f6] border-b border-slate-900/10">
+        <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
+          <div class="flex flex-col md:flex-row md:items-end justify-between gap-6 mb-4 sm:mb-6">
+            <div class="max-w-3xl space-y-3">
+              <span class="text-xs font-semibold text-[#3f52d6] uppercase tracking-wider">
+                {{ s('katalog_eyebrow', 'KATALOG RESMI LKPP · 16 KATEGORI BARANG INTI') }}
+              </span>
+              <h2 class="text-2xl sm:text-4xl font-semibold text-[#171721] tracking-tight">
+                {{ s('katalog_title', 'Katalog Barang Inti & Jenis-Jenisnya.') }}
+              </h2>
+              <p class="text-sm sm:text-base text-[#4a4a58]">
+                {{ s('katalog_subhead', '16 kategori barang inti resmi terdaftar pada etalase INAPROC LKPP. Klik kartu kategori mana saja untuk langsung membuka halaman daftar produk, spesifikasi teknis, dan tautan pembelian.') }}
+              </p>
             </div>
 
-            <div v-else class="grid grid-cols-1 md:grid-cols-2 gap-4">
-              <div 
-                v-for="prod in selectedCategory.products" 
-                :key="prod.id"
-                class="p-4 rounded-xl border border-slate-200 hover:border-blue-400 transition-colors flex flex-col justify-between bg-white shadow-sm"
+            <div class="flex flex-wrap items-center gap-3 self-start md:self-auto">
+              <Link
+                href="/katalog"
+                class="inline-flex items-center px-5 py-2.5 rounded-full bg-[#171721] text-white text-xs font-semibold hover:bg-slate-800 transition-colors"
               >
-                <div>
-                  <div class="flex items-start justify-between gap-2">
-                    <span v-if="prod.brand" class="text-[11px] font-bold text-blue-600 uppercase tracking-wider">
-                      {{ prod.brand }}
-                    </span>
-                    <span v-if="prod.tkdn_percent" class="text-[10px] font-bold px-1.5 py-0.5 rounded bg-emerald-50 text-emerald-700">
-                      TKDN {{ prod.tkdn_percent }}%
-                    </span>
-                  </div>
-                  <h5 class="font-bold text-slate-900 text-sm mt-1 leading-snug">{{ prod.name }}</h5>
-                  <p v-if="prod.specs" class="text-xs text-slate-500 mt-2 line-clamp-3">{{ prod.specs }}</p>
-                </div>
-
-                <div class="mt-4 pt-3 border-t border-slate-100 flex items-center justify-between">
-                  <div class="text-sm font-bold font-mono text-slate-900">
-                    {{ formatPrice(prod.price) }}
-                  </div>
-                  <a 
-                    :href="prod.inaproc_url || 'https://katalog.inaproc.id/agung-wijaya-nitya'" 
-                    target="_blank" 
-                    rel="noopener"
-                    class="text-xs font-semibold text-blue-600 hover:text-blue-700 hover:underline"
-                  >
-                    Beli di LKPP ↗
-                  </a>
-                </div>
-              </div>
+                Lihat Semua Katalog
+              </Link>
+              <a
+                :href="s('inaproc_url', 'https://katalog.inaproc.id/agung-wijaya-nitya')"
+                target="_blank"
+                rel="noopener noreferrer"
+                class="inline-flex items-center gap-2 px-5 py-2.5 rounded-full border border-[#171721]/25 text-xs font-semibold text-[#171721] hover:bg-[#171721] hover:text-white transition-colors"
+              >
+                <span>Buka Etalase INAPROC Resmi</span>
+                <svg aria-hidden="true" class="w-3.5 h-3.5 shrink-0" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><path d="M5 11L11 5M6 5h5v5" /></svg>
+              </a>
             </div>
           </div>
         </div>
 
-        <!-- Modal Footer -->
-        <div class="p-4 bg-slate-50 border-t border-slate-200 flex items-center justify-between">
-          <span class="text-xs text-slate-500">PT Agung Wijaya Nitya · LKPP e-Katalog</span>
-          <button 
-            @click="closeCategoryModal" 
-            class="px-5 py-2 rounded-xl bg-slate-900 text-white text-xs font-bold hover:bg-slate-800"
-          >
-            Tutup Katalog
-          </button>
-        </div>
-      </div>
-    </div>
+        <Slider3D :categories="categories" />
+      </section>
 
-    <!-- Contact & Inquiry Form Section -->
-    <section id="kontak" class="py-16 sm:py-24 bg-slate-50 border-t border-slate-200">
-      <div class="max-w-4xl mx-auto px-4 sm:px-6">
-        <div class="text-center space-y-3 mb-10">
-          <span class="text-xs font-bold text-blue-600 uppercase tracking-wider">Layanan Konsultasi & Pengadaan</span>
-          <h2 class="text-2xl sm:text-4xl font-black text-slate-900 tracking-tight">
-            Ajukan Permintaan Pengadaan Resmi
-          </h2>
-          <p class="text-sm text-slate-600">
-            Kirimkan rincian kebutuhan instansi Anda. Tim spesialis pengadaan kami akan segera memberikan penawaran resmi beserta kelengkapan administrasi.
-          </p>
-        </div>
-
-        <div class="bg-white rounded-3xl border border-slate-200 shadow-xl p-6 sm:p-10">
-          <form @submit.prevent="sendInquiry" class="space-y-6">
-            <div class="grid grid-cols-1 sm:grid-cols-2 gap-6">
-              <div>
-                <label class="block text-xs font-bold text-slate-700 uppercase tracking-wider mb-1.5">
-                  Nama Lengkap *
-                </label>
-                <input 
-                  v-model="inquiryForm.name"
-                  type="text" 
-                  required
-                  placeholder="Nama Penanggung Jawab"
-                  class="w-full rounded-xl border border-slate-300 px-4 py-2.5 text-sm focus:border-blue-500 focus:ring-1 focus:ring-blue-500"
-                />
-              </div>
-
-              <div>
-                <label class="block text-xs font-bold text-slate-700 uppercase tracking-wider mb-1.5">
-                  Instansi / Perusahaan *
-                </label>
-                <input 
-                  v-model="inquiryForm.agency_name"
-                  type="text" 
-                  required
-                  placeholder="Nama Dinas / Lembaga / PT"
-                  class="w-full rounded-xl border border-slate-300 px-4 py-2.5 text-sm focus:border-blue-500 focus:ring-1 focus:ring-blue-500"
-                />
-              </div>
-            </div>
-
-            <div class="grid grid-cols-1 sm:grid-cols-2 gap-6">
-              <div>
-                <label class="block text-xs font-bold text-slate-700 uppercase tracking-wider mb-1.5">
-                  Email Kantor *
-                </label>
-                <input 
-                  v-model="inquiryForm.email"
-                  type="email" 
-                  required
-                  placeholder="nama@instansi.go.id"
-                  class="w-full rounded-xl border border-slate-300 px-4 py-2.5 text-sm focus:border-blue-500 focus:ring-1 focus:ring-blue-500"
-                />
-              </div>
-
-              <div>
-                <label class="block text-xs font-bold text-slate-700 uppercase tracking-wider mb-1.5">
-                  Nomor WhatsApp / Telepon *
-                </label>
-                <input 
-                  v-model="inquiryForm.phone"
-                  type="tel" 
-                  required
-                  placeholder="0812xxxxxxxx"
-                  class="w-full rounded-xl border border-slate-300 px-4 py-2.5 text-sm focus:border-blue-500 focus:ring-1 focus:ring-blue-500"
-                />
-              </div>
-            </div>
-
+      <!-- Articles Section (Populated from CMS Posts) -->
+      <section
+        v-if="latestPosts && latestPosts.length > 0"
+        id="artikel"
+        class="py-14 sm:py-20 bg-[#f4f4f6] border-b border-slate-900/10"
+      >
+        <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
+          <div class="flex flex-col sm:flex-row sm:items-end justify-between gap-4 mb-8">
             <div>
-              <label class="block text-xs font-bold text-slate-700 uppercase tracking-wider mb-1.5">
-                Rincian Kebutuhan &amp; Spesifikasi Barang *
-              </label>
-              <textarea 
-                v-model="inquiryForm.message"
-                rows="4" 
-                required
-                placeholder="Tuliskan estimasi jumlah unit, kategori barang yang dicari, atau jadwal pengadaan..."
-                class="w-full rounded-xl border border-slate-300 px-4 py-2.5 text-sm focus:border-blue-500 focus:ring-1 focus:ring-blue-500"
-              ></textarea>
+              <span class="text-xs font-semibold text-[#3f52d6] uppercase tracking-wider">
+                INFORMASI &amp; PANDUAN PENGADAAN
+              </span>
+              <h2 class="text-2xl sm:text-3xl font-semibold text-[#171721] tracking-tight mt-1">
+                Artikel &amp; Pembaruan Katalog
+              </h2>
             </div>
 
-            <button 
-              type="submit" 
-              :disabled="inquiryForm.processing"
-              class="w-full py-3.5 rounded-xl bg-blue-600 hover:bg-blue-700 text-white font-bold text-sm shadow-md transition-colors disabled:opacity-50"
+            <Link
+              href="/artikel"
+              class="inline-flex items-center gap-1.5 text-xs font-semibold text-[#3f52d6] hover:underline"
             >
-              Kirim Permintaan Pengadaan
-            </button>
-          </form>
-        </div>
-      </div>
-    </section>
+              Lihat Semua Artikel &rarr;
+            </Link>
+          </div>
 
-    <!-- Footer -->
-    <footer class="bg-slate-900 text-slate-400 py-12 border-t border-slate-800 text-xs">
+          <div class="grid grid-cols-1 md:grid-cols-3 gap-6">
+            <Link
+              v-for="post in latestPosts"
+              :key="post.id"
+              :href="`/artikel/${post.slug}`"
+              class="group bg-white rounded-2xl border border-slate-200 overflow-hidden hover:border-[#3f52d6] transition-colors flex flex-col justify-between"
+            >
+              <div>
+                <div v-if="post.cover_image" class="aspect-[16/9] bg-slate-100 overflow-hidden border-b border-slate-100">
+                  <img
+                    :src="post.cover_image"
+                    :alt="post.title"
+                    class="w-full h-full object-cover group-hover:scale-[1.02] transition-transform duration-300"
+                    loading="lazy"
+                  />
+                </div>
+                <div class="p-5 space-y-2">
+                  <div class="flex items-center justify-between text-[11px] font-semibold">
+                    <span class="text-[#3f52d6] uppercase tracking-wider">{{ post.category }}</span>
+                    <span v-if="post.published_at" class="text-slate-400">{{ formatPostDate(post.published_at) }}</span>
+                  </div>
+                  <h3 class="font-semibold text-[#171721] text-base leading-snug group-hover:text-[#3f52d6] transition-colors">
+                    {{ post.title }}
+                  </h3>
+                  <p v-if="post.excerpt" class="text-xs text-[#4a4a58] line-clamp-3 leading-relaxed">
+                    {{ post.excerpt }}
+                  </p>
+                </div>
+              </div>
+              <div class="px-5 pb-4 text-xs font-semibold text-[#3f52d6]">
+                Baca selengkapnya &rarr;
+              </div>
+            </Link>
+          </div>
+        </div>
+      </section>
+
+      <!-- Contact & Inquiry Form Section -->
+      <section id="kontak" class="py-16 sm:py-24 bg-[#f4f4f6] border-b border-slate-900/10">
+        <div class="max-w-4xl mx-auto px-4 sm:px-6">
+          <div class="text-center space-y-3 mb-10">
+            <span class="text-xs font-semibold text-[#3f52d6] uppercase tracking-wider">
+              {{ s('kontak_eyebrow', 'Layanan Konsultasi & Pengadaan') }}
+            </span>
+            <h2 class="text-2xl sm:text-4xl font-semibold text-[#171721] tracking-tight">
+              {{ s('kontak_title', 'Ajukan Permintaan Pengadaan Resmi') }}
+            </h2>
+            <p class="text-sm text-[#4a4a58]">
+              {{ s('kontak_subhead', 'Kirimkan rincian kebutuhan instansi Anda atau hubungi kami di info@agungwijayanitya.com.') }}
+            </p>
+          </div>
+
+          <div class="bg-white rounded-3xl border border-slate-200 shadow-xl p-6 sm:p-10">
+            <div
+              v-if="inquirySent"
+              class="mb-6 rounded-2xl bg-emerald-50 border border-emerald-200 px-4 py-3 text-sm text-emerald-800"
+            >
+              Permintaan pengadaan Anda berhasil dikirim. Tim kami akan segera menindaklanjuti.
+            </div>
+
+            <form @submit.prevent="sendInquiry" class="space-y-6">
+              <div class="grid grid-cols-1 sm:grid-cols-2 gap-6">
+                <div>
+                  <label for="inq-name" class="block text-xs font-bold text-slate-700 uppercase tracking-wider mb-1.5">
+                    Nama Lengkap *
+                  </label>
+                  <input
+                    id="inq-name"
+                    v-model="inquiryForm.name"
+                    type="text"
+                    required
+                    placeholder="Nama Penanggung Jawab"
+                    class="w-full rounded-xl border border-slate-300 px-4 py-2.5 text-sm text-[#171721] focus:border-[#5266eb] focus:ring-1 focus:ring-[#5266eb]"
+                  />
+                </div>
+
+                <div>
+                  <label for="inq-agency" class="block text-xs font-bold text-slate-700 uppercase tracking-wider mb-1.5">
+                    Instansi / Perusahaan *
+                  </label>
+                  <input
+                    id="inq-agency"
+                    v-model="inquiryForm.agency_name"
+                    type="text"
+                    required
+                    placeholder="Nama Dinas / Lembaga / PT"
+                    class="w-full rounded-xl border border-slate-300 px-4 py-2.5 text-sm text-[#171721] focus:border-[#5266eb] focus:ring-1 focus:ring-[#5266eb]"
+                  />
+                </div>
+              </div>
+
+              <div class="grid grid-cols-1 sm:grid-cols-2 gap-6">
+                <div>
+                  <label for="inq-email" class="block text-xs font-bold text-slate-700 uppercase tracking-wider mb-1.5">
+                    Email Kantor *
+                  </label>
+                  <input
+                    id="inq-email"
+                    v-model="inquiryForm.email"
+                    type="email"
+                    required
+                    placeholder="nama@instansi.go.id"
+                    class="w-full rounded-xl border border-slate-300 px-4 py-2.5 text-sm text-[#171721] focus:border-[#5266eb] focus:ring-1 focus:ring-[#5266eb]"
+                  />
+                </div>
+
+                <div>
+                  <label for="inq-phone" class="block text-xs font-bold text-slate-700 uppercase tracking-wider mb-1.5">
+                    Nomor WhatsApp / Telepon *
+                  </label>
+                  <input
+                    id="inq-phone"
+                    v-model="inquiryForm.phone"
+                    type="tel"
+                    required
+                    placeholder="0812xxxxxxxx"
+                    class="w-full rounded-xl border border-slate-300 px-4 py-2.5 text-sm text-[#171721] focus:border-[#5266eb] focus:ring-1 focus:ring-[#5266eb]"
+                  />
+                </div>
+              </div>
+
+              <div>
+                <label for="inq-message" class="block text-xs font-bold text-slate-700 uppercase tracking-wider mb-1.5">
+                  Rincian Kebutuhan &amp; Spesifikasi Barang *
+                </label>
+                <textarea
+                  id="inq-message"
+                  v-model="inquiryForm.message"
+                  rows="4"
+                  required
+                  placeholder="Tuliskan estimasi jumlah unit, kategori barang yang dicari, atau jadwal pengadaan..."
+                  class="w-full rounded-xl border border-slate-300 px-4 py-2.5 text-sm text-[#171721] focus:border-[#5266eb] focus:ring-1 focus:ring-[#5266eb]"
+                ></textarea>
+              </div>
+
+              <button
+                type="submit"
+                :disabled="inquiryForm.processing"
+                class="w-full py-3.5 rounded-xl bg-[#5266eb] hover:bg-[#4256dc] text-white font-bold text-sm shadow-md transition-colors disabled:opacity-50"
+              >
+                Kirim Permintaan Pengadaan
+              </button>
+            </form>
+          </div>
+        </div>
+      </section>
+    </main>
+
+    <!-- Onyx Footer -->
+    <footer class="bg-[#171721] text-[#c3c3cc] py-12 border-t border-white/10 text-xs">
       <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 flex flex-col md:flex-row items-center justify-between gap-6 text-center md:text-left">
         <div>
-          <div class="font-bold text-white text-sm">PT Agung Wijaya Nitya</div>
-          <p class="mt-1">Penyedia Katalog Elektronik INAPROC Lembaga Kebijakan Pengadaan Barang/Jasa Pemerintah (LKPP)</p>
+          <div class="font-semibold text-[#ededf3] text-sm">{{ s('company_name', 'PT Agung Wijaya Nitya') }}</div>
+          <p class="mt-1">
+            {{ s('company_address', 'Kabupaten Badung, Bali') }} · Penyedia Aktif UMKK · Katalog Elektronik Resmi INAPROC LKPP
+          </p>
         </div>
-        <div class="text-slate-500">
-          &copy; {{ new Date().getFullYear() }} PT Agung Wijaya Nitya. Seluruh hak cipta dilindungi.
+        <div class="flex flex-wrap items-center justify-center gap-4 text-[#a0a0ad]">
+          <Link href="/artikel" class="hover:text-white transition-colors">Artikel</Link>
+          <span>·</span>
+          <a href="/admin" class="hover:text-white transition-colors">Admin CMS</a>
+          <span>·</span>
+          <span>&copy; {{ new Date().getFullYear() }} {{ s('company_name', 'PT Agung Wijaya Nitya') }}.</span>
         </div>
       </div>
     </footer>
   </div>
 </template>
+
+<style scoped>
+.mercury-page-shell {
+  background: #171721;
+  color: #ededf3;
+  overflow-anchor: none;
+}
+
+.site-header {
+  position: fixed;
+  top: 0;
+  left: 0;
+  width: 100%;
+  height: 70px;
+  z-index: 45;
+  background: color-mix(
+    in srgb,
+    rgba(244, 244, 246, 0.88) calc(var(--light-t, 0) * 100%),
+    rgba(23, 23, 33, 0.25)
+  );
+  backdrop-filter: blur(14px);
+  -webkit-backdrop-filter: blur(14px);
+  border-bottom: 1px solid
+    color-mix(
+      in srgb,
+      rgba(23, 23, 33, 0.1) calc(var(--light-t, 0) * 100%),
+      rgba(255, 255, 255, 0.08)
+    );
+  transition: background-color 0.2s ease, border-color 0.2s ease;
+}
+
+.site-header.is-scrolled {
+  background: color-mix(
+    in srgb,
+    rgba(244, 244, 246, 0.94) calc(var(--light-t, 0) * 100%),
+    rgba(23, 23, 33, 0.86)
+  );
+}
+
+.site-header-inner {
+  max-width: 1320px;
+  height: 100%;
+  margin: 0 auto;
+  padding: 0 clamp(1rem, 3.5vw, 3rem);
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 1rem;
+}
+
+.brand-wrap {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.75rem;
+  text-decoration: none;
+}
+
+.brand-logo {
+  width: 34px;
+  height: 34px;
+  border-radius: 8px;
+  object-fit: contain;
+  background: #171721;
+  padding: 2px;
+}
+
+.brand-copy {
+  display: flex;
+  flex-direction: column;
+  line-height: 1.15;
+}
+
+.brand-title {
+  font-size: 0.9375rem;
+  font-weight: 600;
+  color: color-mix(in srgb, #171721 calc(var(--light-t, 0) * 100%), #ededf3);
+}
+
+.brand-sub {
+  font-size: 0.625rem;
+  font-weight: 500;
+  letter-spacing: 0.05em;
+  color: color-mix(in srgb, #4a4a58 calc(var(--light-t, 0) * 100%), #c3c3cc);
+}
+
+.header-nav {
+  display: flex;
+  align-items: center;
+  gap: 1.75rem;
+}
+
+.nav-link {
+  position: relative;
+  padding: 0.25rem 0;
+  font-size: 0.875rem;
+  font-weight: 500;
+  text-decoration: none;
+  color: color-mix(in srgb, #171721 calc(var(--light-t, 0) * 100%), #ededf3);
+  opacity: 0.74;
+  transition: opacity 0.2s ease;
+}
+
+.nav-link::after {
+  content: '';
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: -2px;
+  height: 2px;
+  border-radius: 999px;
+  background: color-mix(in srgb, #3f52d6 calc(var(--light-t, 0) * 100%), #8192ff);
+  transform: scaleX(0);
+  transform-origin: center;
+  transition: transform 0.2s ease;
+}
+
+.nav-link:hover {
+  opacity: 1;
+}
+
+.nav-link.is-active {
+  font-weight: 600;
+  opacity: 1;
+}
+
+.nav-link.is-active::after {
+  transform: scaleX(1);
+}
+
+.nav-link:focus-visible,
+.btn-header-quote:focus-visible,
+.mobile-menu-toggle:focus-visible,
+.mobile-nav-link:focus-visible {
+  outline: 2px solid #5266eb;
+  outline-offset: 3px;
+  border-radius: 6px;
+}
+
+.header-actions {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+}
+
+.btn-header-quote {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  padding: 0.55rem 1.2rem;
+  border-radius: 999px;
+  background: #5266eb;
+  color: #ffffff;
+  font-size: 0.8125rem;
+  font-weight: 600;
+  text-decoration: none;
+  transition: background 0.2s ease;
+  white-space: nowrap;
+}
+
+.btn-header-quote:hover {
+  background: #4256dc;
+}
+
+.mobile-menu-toggle {
+  display: none;
+}
+
+.mobile-nav-panel {
+  display: none;
+}
+
+@media (max-width: 760px) {
+  .header-nav {
+    display: none;
+  }
+  .brand-sub {
+    display: none;
+  }
+  .mobile-menu-toggle {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    min-height: 44px;
+    min-width: 44px;
+    padding: 0 0.85rem;
+    border-radius: 999px;
+    font-size: 0.8125rem;
+    font-weight: 600;
+    cursor: pointer;
+    color: color-mix(in srgb, #171721 calc(var(--light-t, 0) * 100%), #ededf3);
+    border: 1px solid
+      color-mix(
+        in srgb,
+        rgba(23, 23, 33, 0.22) calc(var(--light-t, 0) * 100%),
+        rgba(255, 255, 255, 0.22)
+      );
+    background: color-mix(
+      in srgb,
+      rgba(23, 23, 33, 0.05) calc(var(--light-t, 0) * 100%),
+      rgba(255, 255, 255, 0.08)
+    );
+  }
+  .mobile-nav-panel {
+    display: flex;
+    flex-direction: column;
+    gap: 0.25rem;
+    padding: 0.75rem clamp(1rem, 3.5vw, 3rem) 1rem;
+    background: color-mix(in srgb, #f4f4f6 calc(var(--light-t, 0) * 100%), #171721);
+    border-bottom: 1px solid
+      color-mix(
+        in srgb,
+        rgba(23, 23, 33, 0.1) calc(var(--light-t, 0) * 100%),
+        rgba(255, 255, 255, 0.08)
+      );
+  }
+  .mobile-nav-link {
+    display: flex;
+    align-items: center;
+    min-height: 44px;
+    padding: 0 0.75rem;
+    border-radius: 10px;
+    font-size: 0.9375rem;
+    font-weight: 500;
+    text-decoration: none;
+    color: color-mix(in srgb, #171721 calc(var(--light-t, 0) * 100%), #ededf3);
+  }
+  .mobile-nav-link.is-active {
+    font-weight: 600;
+    border-left: 3px solid color-mix(in srgb, #3f52d6 calc(var(--light-t, 0) * 100%), #8192ff);
+    background: color-mix(
+      in srgb,
+      rgba(23, 23, 33, 0.08) calc(var(--light-t, 0) * 100%),
+      rgba(255, 255, 255, 0.1)
+    );
+  }
+}
+
+@media (max-width: 420px) {
+  .btn-header-quote {
+    padding: 0.5rem 0.9rem;
+    font-size: 0.75rem;
+  }
+}
+</style>

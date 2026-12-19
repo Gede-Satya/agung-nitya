@@ -453,3 +453,4 @@ class CatalogSeeder extends Seeder
         }
     }
 }
+

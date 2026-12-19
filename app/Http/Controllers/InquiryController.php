@@ -24,3 +24,4 @@ class InquiryController extends Controller
         return back()->with('success', 'Pesan Anda telah berhasil dikirim. Tim kami akan segera menghubungi Anda.');
     }
 }
+

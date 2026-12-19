@@ -20,3 +20,4 @@ class Inquiry extends Model
         'admin_notes',
     ];
 }
+

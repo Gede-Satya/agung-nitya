@@ -14,10 +14,20 @@ class InquiryController extends Controller
     public function index(Request $request): Response
     {
         $status = $request->query('status');
+        $search = trim((string) $request->query('q', ''));
         $query = Inquiry::latest();
 
         if ($status) {
             $query->where('status', $status);
+        }
+
+        if ($search !== '') {
+            $query->where(function ($q) use ($search) {
+                $q->where('name', 'like', "%{$search}%")
+                    ->orWhere('agency_name', 'like', "%{$search}%")
+                    ->orWhere('email', 'like', "%{$search}%")
+                    ->orWhere('message', 'like', "%{$search}%");
+            });
         }
 
         $inquiries = $query->paginate(15)->withQueryString();
@@ -25,6 +35,14 @@ class InquiryController extends Controller
         return Inertia::render('Admin/Inquiries/Index', [
             'inquiries' => $inquiries,
             'currentStatus' => $status,
+            'searchQuery' => $search,
+            'statusCounts' => [
+                'all' => Inquiry::count(),
+                'new' => Inquiry::where('status', 'new')->count(),
+                'read' => Inquiry::where('status', 'read')->count(),
+                'followed_up' => Inquiry::where('status', 'followed_up')->count(),
+                'archived' => Inquiry::where('status', 'archived')->count(),
+            ],
         ]);
     }
 
@@ -32,12 +50,12 @@ class InquiryController extends Controller
     {
         $validated = $request->validate([
             'status' => ['required', 'in:new,read,followed_up,archived'],
-            'admin_notes' => ['nullable', 'string'],
+            'admin_notes' => ['nullable', 'string', 'max:5000'],
         ]);
 
         $inquiry->update($validated);
 
-        return back()->with('success', 'Status pesan berhasil diperbarui.');
+        return back()->with('success', 'Data permintaan berhasil diperbarui.');
     }
 
     public function destroy(Inquiry $inquiry): RedirectResponse
