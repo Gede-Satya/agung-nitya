@@ -1,41 +1,42 @@
-.git
-.github
-.agents
-.vercel
-.playwright-mcp
-.qa
-qa
+/.git
+/.github
+/.agents
+/.vercel
+/.playwright-mcp
+/.qa
+/qa
 
-node_modules
-vendor
-public/build
-public/hot
-public/storage
+/vercel-public
 
-database/*.sqlite
-database/*.sqlite-journal
+/node_modules
+/vendor
+/public/build
+/public/hot
+/public/storage
 
-storage/logs/*
-storage/framework/sessions/*
-storage/framework/views/*
-storage/framework/cache/*
+/database/*.sqlite
+/database/*.sqlite-journal
 
-.env
-.env.*
-!.env.example
+/storage/logs/*
+/storage/framework/sessions/*
+/storage/framework/views/*
+/storage/framework/cache/*
 
-preview-*.mp4
-public/films/hero-4k.mp4
-public/films/new_video.mp4
-public/films/new video.mp4
+/.env
+/.env.*
+!/.env.example
 
-anti-slop
-scripts
-assets
-src
-index.html
-vite.config.ts
-DESIGN.md
-antislop.md
-tests
+/preview-*.mp4
+/public/films/hero-4k.mp4
+/public/films/new_video.mp4
+/public/films/new video.mp4
 
+/anti-slop
+/scripts
+/assets
+/src
+/index.html
+/vite.config.ts
+/DESIGN.md
+/antislop.md
+/tests
