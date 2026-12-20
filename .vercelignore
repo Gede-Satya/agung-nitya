@@ -6,13 +6,15 @@
 .qa
 qa
 
+docker
+.dockerignore
+
 node_modules
 vendor
-public/build
 public/hot
 public/storage
 
-database/*.sqlite
+database/database.sqlite
 database/*.sqlite-journal
 
 storage/logs/*
@@ -38,4 +40,3 @@ vite.config.ts
 DESIGN.md
 antislop.md
 tests
-

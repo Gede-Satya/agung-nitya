@@ -58,6 +58,7 @@ next-env.d.ts
 /storage/framework/views/*
 /storage/framework/cache/*
 /database/*.sqlite
+!/database/seed.sqlite
 /database/*.sqlite-journal
 public/hot
 public/storage
