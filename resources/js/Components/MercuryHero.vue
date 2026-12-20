@@ -265,6 +265,7 @@ onMounted(() => {
   let cachedScrollable = 1;
   let cachedNaturalH = cachedCh;
   let cachedBaseFitScale = 1;
+  let cachedContentW = cachedCw * 0.92;
 
   const seq = makeSequence('/films/hero-seq', FRAME_COUNT, 2, 0, 1, (idx) => {
     if (introDone) return;
@@ -298,9 +299,12 @@ onMounted(() => {
     if (pilarEl) {
       cachedNaturalH = Math.max(cachedCh, pilarEl.scrollHeight);
       cachedBaseFitScale = Math.min(1, cachedCh / cachedNaturalH);
+      const containerEl = pilarEl.querySelector<HTMLElement>('.pilar-container');
+      cachedContentW = containerEl && containerEl.offsetWidth > 0 ? containerEl.offsetWidth : cachedCw * 0.92;
     } else {
       cachedNaturalH = cachedCh;
       cachedBaseFitScale = 1;
+      cachedContentW = cachedCw * 0.92;
     }
   };
 
@@ -514,16 +518,18 @@ onMounted(() => {
         cachedBaseFitScale < 1
           ? cachedBaseFitScale + (1 - cachedBaseFitScale) * mapRange(z, 0.85, 1, 0, 1)
           : 1;
-      const desktopBoost = cachedCw > 960 ? 1 + 0.14 * (1 - z) : 1;
+      const maxSafeBoost = Math.min(1.12, (cachedCw * 0.88) / Math.max(1, cachedContentW));
+      const desktopBoost = cachedCw > 960 ? 1 + (maxSafeBoost - 1) * (1 - z) : 1;
 
       let sx: number;
       let sy: number;
       if (cachedCw > 960) {
         sx = Math.min(1, (visW / cachedCw) * fitScale * desktopBoost);
-        sy = Math.min(sx, (visH / cachedCh) * fitScale * desktopBoost);
+        sy = Math.min(sx, (visH / cachedCh) * fitScale);
       } else {
+        const mobileSafe = 1 + (Math.min(1, (cachedCw * 0.9) / Math.max(1, cachedContentW)) - 1) * (1 - z);
         const fullH = Math.max(visH, cachedCh * 0.3944);
-        sx = Math.min(visW / cachedCw, fullH / cachedCh, 1) * fitScale;
+        sx = Math.min(visW / cachedCw, fullH / cachedCh, 1) * fitScale * mobileSafe;
         sy = Math.min(sx, (visH / cachedCh) * fitScale);
       }
 

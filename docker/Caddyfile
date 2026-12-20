@@ -1,0 +1,23 @@
+{
+    frankenphp
+    admin off
+    auto_https off
+}
+
+{$SERVER_NAME::80} {
+    root * /app/public
+    encode zstd gzip
+
+    @build {
+        path /build/*
+    }
+    header @build Cache-Control "public, max-age=31536000, immutable"
+
+    @media {
+        path /films/* /images/* /products/*
+    }
+    header @media Cache-Control "public, max-age=3600"
+
+    php_server
+}
+

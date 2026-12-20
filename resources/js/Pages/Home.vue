@@ -1,8 +1,10 @@
 <script setup lang="ts">
-import { onBeforeUnmount, onMounted, ref } from 'vue';
+import { computed, onBeforeUnmount, onMounted, ref } from 'vue';
 import { Head, Link, useForm } from '@inertiajs/vue3';
 import MercuryHero from '@/Components/MercuryHero.vue';
 import Slider3D, { CategoryItem } from '@/Components/Slider3D.vue';
+import { useScrollReveal } from '@/composables/useScrollReveal';
+import { createTiltHandlers } from '@/composables/useCardTilt';
 
 interface PostSummary {
   id: number;
@@ -37,6 +39,83 @@ function formatPostDate(str: string | null) {
 const inquirySent = ref(false);
 const isHeaderScrolled = ref(false);
 const mobileMenuOpen = ref(false);
+const mainContentRef = ref<HTMLElement | null>(null);
+const isMessagePrefilled = ref(false);
+const emailCopied = ref(false);
+const selectedQuickCats = ref<string[]>([]);
+const tilt = createTiltHandlers(2.5);
+let prefillTimer: number | null = null;
+let emailCopyTimer: number | null = null;
+
+const serviceOptions = [
+  'Pengadaan Perangkat Keras LKPP',
+  'Daya & Infrastruktur Server',
+  'Perlengkapan Institusi',
+  'Pemeliharaan Hardware',
+];
+
+const quickCategoryOptions = computed(() =>
+  props.categories.slice(0, 8).map((c) => c.short_title),
+);
+
+const contactEmail = computed(() => s('company_email', 'info@agungwijayanitya.com'));
+
+function triggerMessageHighlight() {
+  isMessagePrefilled.value = false;
+  window.requestAnimationFrame(() => {
+    isMessagePrefilled.value = true;
+    if (prefillTimer !== null) window.clearTimeout(prefillTimer);
+    prefillTimer = window.setTimeout(() => {
+      isMessagePrefilled.value = false;
+    }, 1500);
+  });
+}
+
+function toggleQuickCategory(label: string) {
+  const idx = selectedQuickCats.value.indexOf(label);
+  if (idx >= 0) {
+    selectedQuickCats.value = selectedQuickCats.value.filter((item) => item !== label);
+  } else {
+    selectedQuickCats.value = [...selectedQuickCats.value, label];
+  }
+
+  const lineRegex = /^Kategori diminati:.*\n?\n?/;
+  const baseBody = inquiryForm.message.replace(lineRegex, '').trimStart();
+  if (selectedQuickCats.value.length > 0) {
+    const prefix = `Kategori diminati: ${selectedQuickCats.value.join(', ')}\n`;
+    inquiryForm.message = `${prefix}${baseBody}`;
+  } else {
+    inquiryForm.message = baseBody;
+  }
+  triggerMessageHighlight();
+}
+
+async function copyContactEmail() {
+  try {
+    const email = contactEmail.value;
+    if (navigator.clipboard && window.isSecureContext) {
+      await navigator.clipboard.writeText(email);
+    } else {
+      const ta = document.createElement('textarea');
+      ta.value = email;
+      ta.style.position = 'fixed';
+      ta.style.opacity = '0';
+      document.body.appendChild(ta);
+      ta.select();
+      document.execCommand('copy');
+      document.body.removeChild(ta);
+    }
+    emailCopied.value = true;
+    if (emailCopyTimer !== null) window.clearTimeout(emailCopyTimer);
+    emailCopyTimer = window.setTimeout(() => {
+      emailCopied.value = false;
+    }, 1800);
+  } catch {
+    emailCopied.value = false;
+  }
+}
+
+useScrollReveal(mainContentRef);
 
 type NavSectionId = 'hero' | 'pilar' | 'katalog' | 'kontak';
 
@@ -119,6 +198,7 @@ function sendInquiry() {
     preserveScroll: true,
     onSuccess: () => {
       inquiryForm.reset();
+      selectedQuickCats.value = [];
       inquirySent.value = true;
     },
   });
@@ -211,6 +291,10 @@ onMounted(() => {
   const produk = params.get('produk')?.trim();
   if (produk) {
     inquiryForm.message = `Mohon informasi penawaran harga dan ketersediaan untuk: ${produk}`;
+    isMessagePrefilled.value = true;
+    prefillTimer = window.setTimeout(() => {
+      isMessagePrefilled.value = false;
+    }, 1500);
   }
   const initialHash = window.location.hash;
   if (
@@ -228,6 +312,14 @@ onBeforeUnmount(() => {
   if (navSyncTimer !== null) {
     window.clearTimeout(navSyncTimer);
     navSyncTimer = null;
+  }
+  if (prefillTimer !== null) {
+    window.clearTimeout(prefillTimer);
+    prefillTimer = null;
+  }
+  if (emailCopyTimer !== null) {
+    window.clearTimeout(emailCopyTimer);
+    emailCopyTimer = null;
   }
   window.removeEventListener('scroll', onWindowScroll);
   window.removeEventListener('resize', onWindowScroll);
@@ -291,46 +383,48 @@ onBeforeUnmount(() => {
         </div>
       </div>
 
-      <nav
-        v-if="mobileMenuOpen"
-        id="mobile-nav-menu"
-        class="mobile-nav-panel"
-        aria-label="Menu Utama Mobile"
-      >
-        <a
-          v-for="item in navItems"
-          :key="item.id"
-          :href="item.href"
-          :class="['mobile-nav-link', { 'is-active': activeSection === item.id }]"
-          :aria-current="activeSection === item.id ? 'page' : undefined"
+      <Transition name="mobile-drawer">
+        <nav
+          v-if="mobileMenuOpen"
+          id="mobile-nav-menu"
+          class="mobile-nav-panel"
+          aria-label="Menu Utama Mobile"
         >
-          {{ item.label }}
-        </a>
-      </nav>
+          <a
+            v-for="item in navItems"
+            :key="item.id"
+            :href="item.href"
+            :class="['mobile-nav-link', { 'is-active': activeSection === item.id }]"
+            :aria-current="activeSection === item.id ? 'page' : undefined"
+          >
+            {{ item.label }}
+          </a>
+        </nav>
+      </Transition>
     </header>
 
     <!-- Mercury Scroll-Scrubbed Canvas Video Hero + Pixel-Locked #pilar Laptop Portal -->
     <MercuryHero :site-settings="siteSettings" />
 
     <!-- Main Content Flow directly below #pilar on seamless Alabaster #f4f4f6 -->
-    <main id="main-content" class="bg-[#f4f4f6] text-[#171721]">
+    <main id="main-content" ref="mainContentRef" class="bg-[#f4f4f6] text-[#171721]">
       <!-- 3D Slider Section (Dynamically powered by Laravel Database) -->
       <section id="katalog" class="py-16 sm:py-24 bg-[#f4f4f6] border-b border-slate-900/10">
         <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
           <div class="flex flex-col md:flex-row md:items-end justify-between gap-6 mb-4 sm:mb-6">
             <div class="max-w-3xl space-y-3">
-              <span class="text-xs font-semibold text-[#3f52d6] uppercase tracking-wider">
+              <span data-reveal class="inline-block text-xs font-semibold text-[#3f52d6] uppercase tracking-wider">
                 {{ s('katalog_eyebrow', 'KATALOG RESMI LKPP · 16 KATEGORI BARANG INTI') }}
               </span>
-              <h2 class="text-2xl sm:text-4xl font-semibold text-[#171721] tracking-tight">
+              <h2 data-reveal="mask" data-reveal-delay="55" class="text-2xl sm:text-4xl font-semibold text-[#171721] tracking-tight">
                 {{ s('katalog_title', 'Katalog Barang Inti & Jenis-Jenisnya.') }}
               </h2>
-              <p class="text-sm sm:text-base text-[#4a4a58]">
+              <p data-reveal data-reveal-delay="100" class="text-sm sm:text-base text-[#4a4a58]">
                 {{ s('katalog_subhead', '16 kategori barang inti resmi terdaftar pada etalase INAPROC LKPP. Klik kartu kategori mana saja untuk langsung membuka halaman daftar produk, spesifikasi teknis, dan tautan pembelian.') }}
               </p>
             </div>
 
-            <div class="flex flex-wrap items-center gap-3 self-start md:self-auto">
+            <div data-reveal data-reveal-delay="130" class="flex flex-wrap items-center gap-3 self-start md:self-auto">
               <Link
                 href="/katalog"
                 class="inline-flex items-center px-5 py-2.5 rounded-full bg-[#171721] text-white text-xs font-semibold hover:bg-slate-800 transition-colors"
@@ -362,35 +456,42 @@ onBeforeUnmount(() => {
         <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
           <div class="flex flex-col sm:flex-row sm:items-end justify-between gap-4 mb-8">
             <div>
-              <span class="text-xs font-semibold text-[#3f52d6] uppercase tracking-wider">
+              <span data-reveal class="inline-block text-xs font-semibold text-[#3f52d6] uppercase tracking-wider">
                 INFORMASI &amp; PANDUAN PENGADAAN
               </span>
-              <h2 class="text-2xl sm:text-3xl font-semibold text-[#171721] tracking-tight mt-1">
+              <h2 data-reveal="mask" data-reveal-delay="55" class="text-2xl sm:text-3xl font-semibold text-[#171721] tracking-tight mt-1">
                 Artikel &amp; Pembaruan Katalog
               </h2>
             </div>
 
             <Link
+              data-reveal
+              data-reveal-delay="90"
               href="/artikel"
-              class="inline-flex items-center gap-1.5 text-xs font-semibold text-[#3f52d6] hover:underline"
+              class="group inline-flex items-center gap-1.5 text-xs font-semibold text-[#3f52d6] hover:underline"
             >
-              Lihat Semua Artikel &rarr;
+              <span>Lihat Semua Artikel</span>
+              <span aria-hidden="true" class="inline-block transition-transform duration-200 group-hover:translate-x-1 motion-reduce:transform-none">&rarr;</span>
             </Link>
           </div>
 
           <div class="grid grid-cols-1 md:grid-cols-3 gap-6">
             <Link
-              v-for="post in latestPosts"
+              v-for="(post, idx) in latestPosts"
               :key="post.id"
               :href="`/artikel/${post.slug}`"
-              class="group bg-white rounded-2xl border border-slate-200 overflow-hidden hover:border-[#3f52d6] transition-colors flex flex-col justify-between"
+              data-reveal="scale"
+              :data-reveal-delay="idx * 70"
+              class="tilt-surface group bg-white rounded-2xl border border-slate-200 overflow-hidden hover:border-[#3f52d6] hover:shadow-[0_12px_28px_-16px_rgba(23,23,33,0.14)] transition-all duration-200 flex flex-col justify-between"
+              @pointermove="tilt.onPointerMove"
+              @pointerleave="tilt.onPointerLeave"
             >
               <div>
                 <div v-if="post.cover_image" class="aspect-[16/9] bg-slate-100 overflow-hidden border-b border-slate-100">
                   <img
                     :src="post.cover_image"
                     :alt="post.title"
-                    class="w-full h-full object-cover group-hover:scale-[1.02] transition-transform duration-300"
+                    class="w-full h-full object-cover group-hover:scale-[1.03] transition-transform duration-300 ease-[cubic-bezier(0.22,1,0.36,1)] motion-reduce:transform-none"
                     loading="lazy"
                   />
                 </div>
@@ -408,7 +509,9 @@ onBeforeUnmount(() => {
                 </div>
               </div>
               <div class="px-5 pb-4 text-xs font-semibold text-[#3f52d6]">
-                Baca selengkapnya &rarr;
+                <span class="inline-flex items-center gap-1 group-hover:translate-x-1 transition-transform duration-200 motion-reduce:transform-none">
+                  Baca selengkapnya &rarr;
+                </span>
               </div>
             </Link>
           </div>
@@ -419,26 +522,84 @@ onBeforeUnmount(() => {
       <section id="kontak" class="py-16 sm:py-24 bg-[#f4f4f6] border-b border-slate-900/10">
         <div class="max-w-4xl mx-auto px-4 sm:px-6">
           <div class="text-center space-y-3 mb-10">
-            <span class="text-xs font-semibold text-[#3f52d6] uppercase tracking-wider">
+            <span data-reveal class="inline-block text-xs font-semibold text-[#3f52d6] uppercase tracking-wider">
               {{ s('kontak_eyebrow', 'Layanan Konsultasi & Pengadaan') }}
             </span>
-            <h2 class="text-2xl sm:text-4xl font-semibold text-[#171721] tracking-tight">
+            <h2 data-reveal="mask" data-reveal-delay="55" class="text-2xl sm:text-4xl font-semibold text-[#171721] tracking-tight">
               {{ s('kontak_title', 'Ajukan Permintaan Pengadaan Resmi') }}
             </h2>
-            <p class="text-sm text-[#4a4a58]">
-              {{ s('kontak_subhead', 'Kirimkan rincian kebutuhan instansi Anda atau hubungi kami di info@agungwijayanitya.com.') }}
+            <p data-reveal data-reveal-delay="100" class="text-sm text-[#4a4a58]">
+              {{ s('kontak_subhead', 'Kirimkan rincian kebutuhan instansi Anda atau hubungi kami langsung melalui email resmi.') }}
             </p>
+            <div data-reveal data-reveal-delay="120" class="flex flex-wrap items-center justify-center gap-2.5 pt-1">
+              <a
+                :href="`mailto:${contactEmail}`"
+                class="inline-flex items-center min-h-[38px] px-4 rounded-full bg-white border border-slate-200 text-xs font-semibold text-[#171721] hover:border-[#3f52d6] hover:text-[#3f52d6] transition-colors"
+              >
+                {{ contactEmail }}
+              </a>
+              <button
+                type="button"
+                @click="copyContactEmail"
+                class="inline-flex items-center gap-1.5 min-h-[38px] px-3.5 rounded-full bg-white border border-slate-200 text-xs font-semibold text-[#4a4a58] hover:border-[#3f52d6] hover:text-[#3f52d6] transition-colors focus-visible:outline focus-visible:outline-2 focus-visible:outline-[#3f52d6]"
+              >
+                <svg v-if="emailCopied" aria-hidden="true" class="w-3.5 h-3.5 text-emerald-600" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 8.5l3 3 7-7" /></svg>
+                <span>{{ emailCopied ? 'Email disalin' : 'Salin email' }}</span>
+              </button>
+            </div>
           </div>
 
-          <div class="bg-white rounded-3xl border border-slate-200 shadow-xl p-6 sm:p-10">
-            <div
-              v-if="inquirySent"
-              class="mb-6 rounded-2xl bg-emerald-50 border border-emerald-200 px-4 py-3 text-sm text-emerald-800"
-            >
-              Permintaan pengadaan Anda berhasil dikirim. Tim kami akan segera menindaklanjuti.
-            </div>
+          <div data-reveal="scale" data-reveal-delay="90" class="bg-white rounded-3xl border border-slate-200 shadow-xl p-6 sm:p-10">
+            <Transition name="banner-reveal">
+              <div
+                v-if="inquirySent"
+                role="status"
+                class="mb-6 rounded-2xl bg-emerald-50 border border-emerald-200 px-4 py-3 text-sm text-emerald-800 flex items-center gap-3"
+              >
+                <svg
+                  aria-hidden="true"
+                  class="w-5 h-5 shrink-0 text-emerald-600"
+                  viewBox="0 0 24 24"
+                  fill="none"
+                  stroke="currentColor"
+                  stroke-width="2.25"
+                  stroke-linecap="round"
+                  stroke-linejoin="round"
+                >
+                  <path class="check-draw" d="M4 12.5l5 5 11-11" />
+                </svg>
+                <span>Permintaan pengadaan Anda berhasil dikirim. Tim kami akan segera menindaklanjuti.</span>
+              </div>
+            </Transition>
 
             <form @submit.prevent="sendInquiry" class="space-y-6">
+              <!-- Interactive Service Scope Selector -->
+              <div class="space-y-2">
+                <span class="block text-xs font-bold text-slate-700 uppercase tracking-wider">
+                  Fokus Kebutuhan
+                </span>
+                <div class="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+                  <button
+                    v-for="option in serviceOptions"
+                    :key="option"
+                    type="button"
+                    :aria-pressed="inquiryForm.service_needed === option"
+                    @click="inquiryForm.service_needed = option"
+                    :class="[
+                      'min-h-[44px] px-4 py-2.5 rounded-xl border text-left text-xs font-semibold transition-colors focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#5266eb]',
+                      inquiryForm.service_needed === option
+                        ? 'bg-[#5266eb] text-white border-[#5266eb]'
+                        : 'bg-slate-50 text-[#171721] border-slate-200 hover:border-[#5266eb]/50',
+                    ]"
+                  >
+                    {{ option }}
+                  </button>
+                </div>
+                <p v-if="inquiryForm.errors.service_needed" class="text-xs text-[#B42318]">
+                  {{ inquiryForm.errors.service_needed }}
+                </p>
+              </div>
+
               <div class="grid grid-cols-1 sm:grid-cols-2 gap-6">
                 <div>
                   <label for="inq-name" class="block text-xs font-bold text-slate-700 uppercase tracking-wider mb-1.5">
@@ -450,8 +611,11 @@ onBeforeUnmount(() => {
                     type="text"
                     required
                     placeholder="Nama Penanggung Jawab"
-                    class="w-full rounded-xl border border-slate-300 px-4 py-2.5 text-sm text-[#171721] focus:border-[#5266eb] focus:ring-1 focus:ring-[#5266eb]"
+                    class="w-full rounded-xl border border-slate-300 px-4 py-2.5 text-sm text-[#171721] transition-colors focus:border-[#5266eb] focus:ring-1 focus:ring-[#5266eb]"
                   />
+                  <p v-if="inquiryForm.errors.name" class="mt-1 text-xs text-[#B42318]">
+                    {{ inquiryForm.errors.name }}
+                  </p>
                 </div>
 
                 <div>
@@ -464,8 +628,11 @@ onBeforeUnmount(() => {
                     type="text"
                     required
                     placeholder="Nama Dinas / Lembaga / PT"
-                    class="w-full rounded-xl border border-slate-300 px-4 py-2.5 text-sm text-[#171721] focus:border-[#5266eb] focus:ring-1 focus:ring-[#5266eb]"
+                    class="w-full rounded-xl border border-slate-300 px-4 py-2.5 text-sm text-[#171721] transition-colors focus:border-[#5266eb] focus:ring-1 focus:ring-[#5266eb]"
                   />
+                  <p v-if="inquiryForm.errors.agency_name" class="mt-1 text-xs text-[#B42318]">
+                    {{ inquiryForm.errors.agency_name }}
+                  </p>
                 </div>
               </div>
 
@@ -480,8 +647,11 @@ onBeforeUnmount(() => {
                     type="email"
                     required
                     placeholder="nama@instansi.go.id"
-                    class="w-full rounded-xl border border-slate-300 px-4 py-2.5 text-sm text-[#171721] focus:border-[#5266eb] focus:ring-1 focus:ring-[#5266eb]"
+                    class="w-full rounded-xl border border-slate-300 px-4 py-2.5 text-sm text-[#171721] transition-colors focus:border-[#5266eb] focus:ring-1 focus:ring-[#5266eb]"
                   />
+                  <p v-if="inquiryForm.errors.email" class="mt-1 text-xs text-[#B42318]">
+                    {{ inquiryForm.errors.email }}
+                  </p>
                 </div>
 
                 <div>
@@ -494,31 +664,80 @@ onBeforeUnmount(() => {
                     type="tel"
                     required
                     placeholder="0812xxxxxxxx"
-                    class="w-full rounded-xl border border-slate-300 px-4 py-2.5 text-sm text-[#171721] focus:border-[#5266eb] focus:ring-1 focus:ring-[#5266eb]"
+                    class="w-full rounded-xl border border-slate-300 px-4 py-2.5 text-sm text-[#171721] transition-colors focus:border-[#5266eb] focus:ring-1 focus:ring-[#5266eb]"
                   />
+                  <p v-if="inquiryForm.errors.phone" class="mt-1 text-xs text-[#B42318]">
+                    {{ inquiryForm.errors.phone }}
+                  </p>
                 </div>
               </div>
 
-              <div>
-                <label for="inq-message" class="block text-xs font-bold text-slate-700 uppercase tracking-wider mb-1.5">
+              <div class="space-y-2.5">
+                <label for="inq-message" class="block text-xs font-bold text-slate-700 uppercase tracking-wider">
                   Rincian Kebutuhan &amp; Spesifikasi Barang *
                 </label>
+
+                <!-- Quick Category Insert Chips -->
+                <div v-if="quickCategoryOptions.length > 0" class="flex flex-wrap gap-1.5" aria-label="Pilih cepat kategori">
+                  <button
+                    v-for="catLabel in quickCategoryOptions"
+                    :key="catLabel"
+                    type="button"
+                    :aria-pressed="selectedQuickCats.includes(catLabel)"
+                    @click="toggleQuickCategory(catLabel)"
+                    :class="[
+                      'min-h-[32px] px-3 rounded-full border text-[11px] font-semibold transition-colors focus-visible:outline focus-visible:outline-2 focus-visible:outline-[#5266eb]',
+                      selectedQuickCats.includes(catLabel)
+                        ? 'bg-[#171721] text-white border-[#171721]'
+                        : 'bg-slate-50 text-[#4a4a58] border-slate-200 hover:border-[#171721] hover:text-[#171721]',
+                    ]"
+                  >
+                    {{ selectedQuickCats.includes(catLabel) ? '✓ ' : '+ ' }}{{ catLabel }}
+                  </button>
+                </div>
+
                 <textarea
                   id="inq-message"
                   v-model="inquiryForm.message"
                   rows="4"
+                  maxlength="3000"
                   required
                   placeholder="Tuliskan estimasi jumlah unit, kategori barang yang dicari, atau jadwal pengadaan..."
-                  class="w-full rounded-xl border border-slate-300 px-4 py-2.5 text-sm text-[#171721] focus:border-[#5266eb] focus:ring-1 focus:ring-[#5266eb]"
+                  :class="[
+                    'w-full rounded-xl border border-slate-300 px-4 py-2.5 text-sm text-[#171721] transition-colors focus:border-[#5266eb] focus:ring-1 focus:ring-[#5266eb]',
+                    { 'field-prefill-highlight': isMessagePrefilled },
+                  ]"
                 ></textarea>
+
+                <div class="flex items-center justify-between text-[11px] gap-2">
+                  <span v-if="inquiryForm.errors.message" class="text-[#B42318]">
+                    {{ inquiryForm.errors.message }}
+                  </span>
+                  <span v-else class="text-slate-500">
+                    Tip: klik chip kategori di atas untuk memasukkan ke pesan secara otomatis.
+                  </span>
+                  <span class="text-slate-500 tabular-nums shrink-0">
+                    {{ inquiryForm.message.length }} / 3000
+                  </span>
+                </div>
               </div>
 
               <button
                 type="submit"
                 :disabled="inquiryForm.processing"
-                class="w-full py-3.5 rounded-xl bg-[#5266eb] hover:bg-[#4256dc] text-white font-bold text-sm shadow-md transition-colors disabled:opacity-50"
+                class="w-full inline-flex items-center justify-center gap-2 py-3.5 rounded-xl bg-[#5266eb] hover:bg-[#4256dc] text-white font-bold text-sm shadow-md transition-colors disabled:opacity-70"
               >
-                Kirim Permintaan Pengadaan
+                <svg
+                  v-if="inquiryForm.processing"
+                  aria-hidden="true"
+                  class="w-4 h-4 animate-spin motion-reduce:hidden"
+                  viewBox="0 0 24 24"
+                  fill="none"
+                >
+                  <circle class="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" stroke-width="3" />
+                  <path class="opacity-90" fill="currentColor" d="M4 12a8 8 0 018-8v3a5 5 0 00-5 5H4z" />
+                </svg>
+                <span>{{ inquiryForm.processing ? 'Mengirim Permintaan...' : 'Kirim Permintaan Pengadaan' }}</span>
               </button>
             </form>
           </div>
