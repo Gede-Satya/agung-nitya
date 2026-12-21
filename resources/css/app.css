@@ -6,13 +6,50 @@
   --ease-out-expo: cubic-bezier(0.22, 1, 0.36, 1);
   --motion-fast: 180ms;
   --motion-base: 300ms;
-  --motion-reveal: 460ms;
+  --motion-reveal: 500ms;
+
+  /* Landing page brand palette (aligned with logo) */
+  --brand-primary: #126EAE;
+  --brand-primary-hover: #0E588C;
+  --brand-primary-rgb: 18, 110, 174;
+  --brand-tint: #EEF6FB;
+  --brand-navy: #082F4D;
+  --brand-white: #FFFFFF;
+  --brand-text: #1D1D1F;
+  --brand-text-secondary: #4A4A58;
+  --brand-text-on-navy-muted: #B7CBDA;
+
+  /* Semantic section & surface tokens */
+  --landing-surface: var(--brand-white);
+  --landing-pilar-bg: var(--brand-tint);
+  --landing-katalog-bg: var(--brand-navy);
+  --landing-katalog-text: var(--brand-white);
+  --landing-katalog-text-muted: var(--brand-text-on-navy-muted);
+  --landing-artikel-bg: var(--brand-white);
+  --landing-kontak-bg: var(--brand-tint);
+  --landing-footer-bg: var(--brand-navy);
+  --landing-footer-text-primary: var(--brand-white);
+  --landing-footer-text-secondary: var(--brand-text-on-navy-muted);
+  --landing-text-primary: var(--brand-text);
+  --landing-text-secondary: var(--brand-text-secondary);
+  --landing-border-subtle: rgba(8, 47, 77, 0.12);
+  --landing-border-strong: rgba(18, 110, 174, 0.35);
+  --landing-border-dark: rgba(255, 255, 255, 0.16);
+  --landing-pilar-py-mobile: 64px;
+  --landing-pilar-py-desktop: 96px;
+  --landing-card-scrim: linear-gradient(
+    to top,
+    rgba(8, 47, 77, 0.94) 0%,
+    rgba(8, 47, 77, 0.78) 46%,
+    rgba(8, 47, 77, 0) 100%
+  );
+  --landing-card-border-on-dark: rgba(255, 255, 255, 0.16);
 }
 
 /* Progressive scroll-reveal: hidden only when JS enables motion and reduced motion is off */
 html.js-motion-ready [data-reveal] {
   opacity: 0;
-  transform: translate3d(0, 14px, 0);
+  transform: translate3d(0, 16px, 0);
   transition:
     opacity var(--motion-reveal) var(--ease-out-expo),
     transform var(--motion-reveal) var(--ease-out-expo);
@@ -163,11 +200,11 @@ html.js-motion-ready [data-reveal].is-visible {
 
 @keyframes fieldPrefillFlash {
   0% {
-    box-shadow: 0 0 0 4px rgba(82, 102, 235, 0.22);
-    border-color: #5266eb;
+    box-shadow: 0 0 0 4px rgba(var(--brand-primary-rgb), 0.22);
+    border-color: var(--brand-primary);
   }
   100% {
-    box-shadow: 0 0 0 0 rgba(82, 102, 235, 0);
+    box-shadow: 0 0 0 0 rgba(var(--brand-primary-rgb), 0);
   }
 }
 

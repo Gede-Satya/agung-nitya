@@ -353,12 +353,27 @@ const gridColumnsClass = computed(() =>
           </a>
           <button
             type="button"
-            class="md:hidden inline-flex items-center justify-center min-h-[44px] px-3 rounded-xl border border-white/20 text-xs font-medium text-white hover:bg-white/10 transition-colors focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#8192ff]"
+            class="md:hidden inline-flex items-center justify-center w-11 h-11 min-w-[44px] min-h-[44px] p-0 rounded-xl shrink-0 border border-white/20 text-white hover:bg-white/10 transition-colors focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#8192ff]"
             :aria-expanded="mobileMenuOpen"
+            :aria-label="mobileMenuOpen ? 'Tutup menu navigasi' : 'Buka menu navigasi'"
             aria-controls="catalog-mobile-nav"
             @click="mobileMenuOpen = !mobileMenuOpen"
           >
-            {{ mobileMenuOpen ? 'Tutup' : 'Menu' }}
+            <span class="sr-only">{{ mobileMenuOpen ? 'Tutup menu navigasi' : 'Buka menu navigasi' }}</span>
+            <svg
+              aria-hidden="true"
+              width="20"
+              height="20"
+              viewBox="0 0 24 24"
+              fill="none"
+              stroke="currentColor"
+              stroke-width="2"
+              stroke-linecap="round"
+              stroke-linejoin="round"
+            >
+              <path v-if="!mobileMenuOpen" d="M4 7h16M4 12h16M4 17h16" />
+              <path v-else d="M6 6l12 12M18 6L6 18" />
+            </svg>
           </button>
         </div>
       </div>

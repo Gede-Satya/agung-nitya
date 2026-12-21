@@ -257,15 +257,6 @@ function onResize() {
   renderCylinder(true);
 }
 
-function footerCountText(cat: CategoryItem): string {
-  const productCount = cat.products?.length ?? 0;
-  if (productCount > 0) {
-    return `${productCount} Produk Terdaftar`;
-  }
-  const subCount = cat.sub_types_summary?.length ?? 0;
-  return `${subCount} Jenis Spesifikasi`;
-}
-
 onMounted(() => {
   prefersReduced = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
   renderCylinder(true);
@@ -301,7 +292,7 @@ onBeforeUnmount(() => {
     <!-- Single-camera 3D Concave Cylindrical Gallery Stage -->
     <div
       ref="stageRef"
-      class="c3d-stage relative mx-auto h-[350px] sm:h-[440px] md:h-[520px] lg:h-[570px] w-full flex items-center justify-center pointer-events-none"
+      class="c3d-stage relative mx-auto h-[320px] sm:h-[390px] md:h-[450px] lg:h-[490px] w-full flex items-center justify-center pointer-events-none"
     >
       <div
         ref="trackRef"
@@ -314,83 +305,45 @@ onBeforeUnmount(() => {
           :href="`/katalog/${cat.slug}`"
           draggable="false"
           :class="[
-            'c3d-card absolute w-[236px] sm:w-[264px] md:w-[280px] lg:w-[296px] h-[365px] sm:h-[395px] md:h-[410px] lg:h-[420px] rounded-2xl bg-white border border-slate-200 flex flex-col overflow-hidden pointer-events-auto transition-opacity duration-300 cursor-pointer group focus:outline-none focus-visible:ring-2 focus-visible:ring-[#3f52d6]',
+            'c3d-card absolute w-[236px] sm:w-[264px] md:w-[280px] lg:w-[296px] h-[300px] sm:h-[330px] md:h-[350px] lg:h-[365px] rounded-2xl bg-[var(--landing-surface)] border border-[var(--landing-card-border-on-dark)] flex flex-col justify-end overflow-hidden pointer-events-auto transition-opacity duration-300 cursor-pointer group focus:outline-none focus-visible:ring-2 focus-visible:ring-[var(--landing-katalog-text)] focus-visible:ring-offset-2 focus-visible:ring-offset-[var(--landing-katalog-bg)]',
             activeIndex === idx
-              ? 'ring-1 ring-[#3f52d6]/30 shadow-lg'
-              : 'shadow-md',
+              ? 'ring-1 ring-white/40 shadow-2xl'
+              : 'shadow-lg',
           ]"
           :data-index="idx"
           @dragstart.prevent
           @click="onCardClick($event, cat)"
         >
-          <!-- Card Header & Badge -->
+          <!-- Full-bleed Category Image -->
+          <img
+            v-if="cat.cover_image"
+            :src="cat.cover_image"
+            alt=""
+            draggable="false"
+            loading="lazy"
+            class="absolute inset-0 w-full h-full object-cover object-center transition-transform duration-500 ease-[cubic-bezier(0.22,1,0.36,1)] group-hover:scale-105 motion-reduce:transform-none pointer-events-none select-none"
+          />
           <div
-            class="p-4 pb-2 flex items-center justify-between border-b border-slate-100/80 bg-slate-50/60"
+            v-else
+            class="absolute inset-0 bg-[var(--landing-katalog-bg)] text-[var(--landing-katalog-text-muted)] flex items-center justify-center pointer-events-none"
           >
-            <span
-              class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-md bg-blue-50 text-blue-700 font-mono font-bold text-xs"
-            >
-              {{ cat.order_label }}
-            </span>
-            <span
-              class="text-[11px] font-semibold text-slate-500 uppercase tracking-wider"
-            >
-              LKPP INAPROC
-            </span>
+            <span v-html="cat.icon_svg" class="w-12 h-12"></span>
           </div>
 
-          <!-- Card Image & Icon -->
+          <!-- High-contrast Bottom Scrim -->
           <div
-            class="relative flex-1 bg-gradient-to-b from-slate-50 to-white flex items-center justify-center p-4 overflow-hidden"
-          >
-            <img
-              v-if="cat.cover_image"
-              :src="cat.cover_image"
-              :alt="cat.short_title"
-              draggable="false"
-              class="max-h-36 sm:max-h-44 w-auto object-contain transition-transform duration-300 group-hover:scale-105 pointer-events-none select-none"
-            />
-            <div
-              v-else
-              class="w-16 h-16 rounded-2xl bg-blue-50 text-blue-600 flex items-center justify-center pointer-events-none"
-            >
-              <span v-html="cat.icon_svg" class="w-8 h-8"></span>
-            </div>
-          </div>
+            aria-hidden="true"
+            class="pointer-events-none absolute inset-x-0 bottom-0 h-[58%]"
+            style="background: var(--landing-card-scrim)"
+          ></div>
 
-          <!-- Card Body Details -->
-          <div
-            class="p-4 pt-2 bg-white flex flex-col justify-between border-t border-slate-100"
-          >
-            <div>
-              <div
-                class="text-[11px] font-bold text-blue-600 uppercase tracking-wider"
-              >
-                {{ cat.short_title }}
-              </div>
-              <h3
-                class="font-bold text-slate-900 text-sm leading-snug line-clamp-1 mt-0.5 group-hover:text-blue-600 transition-colors"
-              >
-                {{ cat.title }}
-              </h3>
-              <p class="text-xs text-slate-500 line-clamp-2 mt-1">
-                {{ cat.subtitle || cat.description }}
-              </p>
-            </div>
-
-            <!-- Tags / Product summary -->
-            <div
-              class="mt-3 pt-2.5 border-t border-slate-100 flex items-center justify-between"
+          <!-- Card Title Overlay -->
+          <div class="relative z-10 px-4 pb-4 pt-10 sm:px-5 sm:pb-5 text-left">
+            <h3
+              class="font-semibold text-[var(--landing-katalog-text)] text-sm sm:text-base leading-snug line-clamp-2 drop-shadow-[0_1px_2px_rgba(6,31,51,0.65)]"
             >
-              <div class="text-[11px] text-slate-500 font-medium">
-                {{ footerCountText(cat) }}
-              </div>
-              <span
-                class="text-xs font-bold text-blue-600 flex items-center gap-1 group-hover:translate-x-1 transition-transform"
-              >
-                Lihat Produk &rarr;
-              </span>
-            </div>
+              {{ cat.title }}
+            </h3>
           </div>
         </a>
       </div>

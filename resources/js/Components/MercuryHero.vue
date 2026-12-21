@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { computed, onBeforeUnmount, onMounted, ref } from 'vue';
 import { makeSequence } from '@/lib/sequence';
+import BidangUtamaGallery from '@/Components/BidangUtamaGallery.vue';
 
 interface PilarItem {
   num: string;
@@ -73,6 +74,7 @@ const portalRef = ref<HTMLElement | null>(null);
 const pilarRef = ref<HTMLElement | null>(null);
 const sheenRef = ref<HTMLElement | null>(null);
 const contentBlockRef = ref<HTMLElement | null>(null);
+const isIntroDone = ref(false);
 
 const FRAME_COUNT = 192;
 const STAGE_A_END = 0.78;
@@ -229,6 +231,7 @@ onMounted(() => {
 
   const prefersReduced = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
   if (prefersReduced || !canvas) {
+    isIntroDone.value = true;
     setTrackVars(1, 1);
     updateStaticLightProgress();
     window.addEventListener('scroll', updateStaticLightProgress, { passive: true });
@@ -299,7 +302,7 @@ onMounted(() => {
     if (pilarEl) {
       cachedNaturalH = Math.max(cachedCh, pilarEl.scrollHeight);
       cachedBaseFitScale = Math.min(1, cachedCh / cachedNaturalH);
-      const containerEl = pilarEl.querySelector<HTMLElement>('.pilar-container');
+      const containerEl = pilarEl.querySelector<HTMLElement>('.gallery-header, .pilar-container');
       cachedContentW = containerEl && containerEl.offsetWidth > 0 ? containerEl.offsetWidth : cachedCw * 0.92;
     } else {
       cachedNaturalH = cachedCh;
@@ -555,6 +558,7 @@ onMounted(() => {
   const completeIntro = () => {
     if (introDone) return;
     introDone = true;
+    isIntroDone.value = true;
 
     if (settleTimer !== null) {
       window.clearTimeout(settleTimer);
@@ -566,7 +570,7 @@ onMounted(() => {
     }
     seq.dispose();
 
-    const anchorEl = document.getElementById('katalog') || pilarEl;
+    const anchorEl = pilarEl;
     const topBefore = anchorEl ? anchorEl.getBoundingClientRect().top : 0;
 
     trackEl.classList.add('is-intro-done');
@@ -595,6 +599,7 @@ onMounted(() => {
 
     prevScrollY = window.scrollY;
     updateStaticLightProgress();
+    window.dispatchEvent(new CustomEvent('mercury:intro-done'));
   };
 
   const scheduleSettleComplete = () => {
@@ -807,25 +812,13 @@ onBeforeUnmount(() => {
           aria-labelledby="pilar-heading"
         >
           <div id="layanan" style="position: absolute; top: -75px"></div>
-          <div class="pilar-container">
-            <div class="pilar-eyebrow">
-              <span>{{ s('pilar_eyebrow', 'BIDANG UTAMA') }}</span>
-            </div>
-            <h2 id="pilar-heading" class="pilar-section-title">
-              {{ s('pilar_title', 'Fokus layanan dan pengadaan institusi.') }}
-            </h2>
-            <p class="pilar-section-subhead">
-              {{ s('pilar_subhead', 'Penyediaan infrastruktur fisik komputasi, proteksi daya, dan sarana operasional kantor instansi.') }}
-            </p>
-
-            <div class="pilar-grid">
-              <div v-for="(item, idx) in pilarItems" :key="idx" class="pilar-card">
-                <span class="pilar-card-num">{{ item.num }}</span>
-                <h3 class="pilar-card-title">{{ item.title }}</h3>
-                <p class="pilar-card-desc">{{ item.desc }}</p>
-              </div>
-            </div>
-          </div>
+          <BidangUtamaGallery
+            :items="pilarItems"
+            :eyebrow="s('pilar_eyebrow', 'BIDANG UTAMA')"
+            :title="s('pilar_title', 'Fokus layanan dan pengadaan institusi.')"
+            :subhead="s('pilar_subhead', 'Penyediaan infrastruktur fisik komputasi, proteksi daya, dan sarana operasional kantor instansi.')"
+            :intro-done="isIntroDone"
+          />
         </section>
         <div ref="sheenRef" class="hlp-sheen" aria-hidden="true"></div>
       </div>
@@ -934,7 +927,7 @@ canvas.hero-canvas {
   z-index: 4;
   pointer-events: none;
   overflow: hidden;
-  background: #f4f4f6;
+  background: var(--landing-pilar-bg);
   opacity: 0;
   will-change: clip-path, opacity;
   transform: translateZ(0);
@@ -951,14 +944,12 @@ canvas.hero-canvas {
   top: 0;
   width: 100%;
   min-height: 100%;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  background: #f4f4f6;
-  color: #171721;
-  border-bottom: 1px solid rgba(23, 23, 33, 0.08);
-  padding: calc(64px + clamp(1.25rem, 2.5vh, 2.25rem)) clamp(1.5rem, 4.5vw, 4rem)
-    clamp(1.75rem, 3.5vh, 2.75rem);
+  display: block;
+  background: var(--landing-pilar-bg);
+  color: var(--landing-text-primary);
+  border-bottom: 0;
+  padding: 0;
+  overflow: hidden;
   text-align: left;
   transform: translate3d(0, 0, 0) scale(1);
   transform-origin: 0 0;
@@ -976,7 +967,7 @@ canvas.hero-canvas {
   font-weight: 600;
   letter-spacing: 0.08em;
   text-transform: uppercase;
-  color: #3f52d6;
+  color: var(--brand-primary);
   margin-bottom: 0.75rem;
 }
 
@@ -985,7 +976,7 @@ canvas.hero-canvas {
   font-weight: 500;
   line-height: 1.15;
   letter-spacing: -0.02em;
-  color: #171721;
+  color: var(--landing-text-primary);
   margin: 0 0 0.75rem;
   max-width: 820px;
 }
@@ -993,7 +984,7 @@ canvas.hero-canvas {
 .pilar-section-subhead {
   font-size: 1rem;
   line-height: 1.5;
-  color: #4a4a58;
+  color: var(--landing-text-secondary);
   max-width: 680px;
   margin: 0 0 clamp(1.5rem, 3vh, 2.5rem);
 }
@@ -1005,8 +996,8 @@ canvas.hero-canvas {
 }
 
 .pilar-card {
-  background: #ffffff;
-  border: 1px solid rgba(23, 23, 33, 0.08);
+  background: var(--landing-surface);
+  border: 1px solid var(--landing-border-subtle);
   border-radius: 16px;
   padding: 1.75rem;
   min-height: 220px;
@@ -1020,7 +1011,7 @@ canvas.hero-canvas {
 
 .pilar-card:hover {
   transform: translateY(-2px);
-  border-color: rgba(23, 23, 33, 0.18);
+  border-color: var(--landing-border-strong);
   box-shadow: 0 8px 24px rgba(23, 23, 33, 0.06);
 }
 
@@ -1028,7 +1019,7 @@ canvas.hero-canvas {
   font-size: 0.75rem;
   font-weight: 600;
   letter-spacing: 0.05em;
-  color: #3f52d6;
+  color: var(--brand-primary);
   margin-bottom: 0.9rem;
 }
 
@@ -1036,14 +1027,14 @@ canvas.hero-canvas {
   font-size: 1.25rem;
   font-weight: 600;
   line-height: 1.3;
-  color: #171721;
+  color: var(--landing-text-primary);
   margin: 0 0 0.65rem;
 }
 
 .pilar-card-desc {
   font-size: 0.95rem;
   line-height: 1.5;
-  color: #4a4a58;
+  color: var(--landing-text-secondary);
   margin: 0;
 }
 
@@ -1139,8 +1130,8 @@ canvas.hero-canvas {
   justify-content: center;
   padding: 0.85rem 1.75rem;
   border-radius: 999px;
-  background: #5266eb;
-  color: #ffffff;
+  background: var(--brand-primary);
+  color: var(--brand-white);
   font-size: 0.9375rem;
   font-weight: 500;
   text-decoration: none;
@@ -1148,8 +1139,14 @@ canvas.hero-canvas {
 }
 
 .hero-btn-primary:hover {
-  background: #4256dc;
+  background: var(--brand-primary-hover);
   transform: translateY(-1px);
+}
+
+.hero-btn-primary:focus-visible,
+.hero-btn-secondary:focus-visible {
+  outline: 2px solid var(--brand-white);
+  outline-offset: 3px;
 }
 
 .hero-btn-secondary {
@@ -1254,7 +1251,11 @@ canvas.hero-canvas {
   top: auto !important;
   transform: none !important;
   width: 100% !important;
-  min-height: 100svh !important;
+  min-height: 0 !important;
+  display: block !important;
+  padding: 0 !important;
+  overflow: visible !important;
+  border-bottom: 0 !important;
 }
 
 @media (max-width: 1080px) {
@@ -1282,7 +1283,10 @@ canvas.hero-canvas {
 
 @media (max-width: 640px) {
   .pilar-portal-section {
-    padding: calc(64px + 1rem) 1.25rem 1.4rem;
+    padding: 0;
+  }
+  .hero-pin-track.is-intro-done .pilar-portal-section {
+    padding: 0 !important;
   }
   .pilar-eyebrow {
     margin-bottom: 0.45rem;
@@ -1376,13 +1380,22 @@ canvas.hero-canvas {
     top: auto !important;
     transform: none !important;
     width: 100% !important;
-    min-height: 100svh !important;
+    min-height: 0 !important;
+    display: block !important;
+    padding: 0 !important;
+    border-bottom: 0 !important;
   }
   .hero-content-block,
   .hero-bottom-note,
   .hero-top-scrim {
     opacity: 1 !important;
     transform: none !important;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) and (max-width: 640px) {
+  .pilar-portal-section {
+    padding: 0 !important;
   }
 }
 </style>

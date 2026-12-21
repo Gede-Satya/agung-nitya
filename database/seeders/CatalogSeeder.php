@@ -31,7 +31,7 @@ class CatalogSeeder extends Seeder
                 'subtitle' => 'Camcorder 4K, Mirrorless, DSLR, Konferensi, CCTV & Drone',
                 'description' => 'Rangkaian lengkap perangkat kamera dokumentasi, camcorder profesional, kamera mirrorless/DSLR, kamera konferensi ruang rapat, CCTV keamanan, drone pemetaan, gimbal stabilizer, hingga pencahayaan studio.',
                 'theme' => 'crimson',
-                'cover_image' => '/products/sony-pxw-z200.png',
+                'cover_image' => '/images/categories/kamera.webp',
                 'sub_types_summary' => [
                     'Camcorder Profesional 4K',
                     'Kamera Mirrorless & DSLR',
@@ -73,7 +73,7 @@ class CatalogSeeder extends Seeder
                 'subtitle' => 'Rack Server 2U, Tower Server Xeon, KVM & InRow Cooling',
                 'description' => 'Infrastruktur komputasi pusat data instansi yang mencakup rackmount server dual-socket, tower server enterprise, konsol KVM switch, serta sistem pendingin presisi ruang server.',
                 'theme' => 'navy',
-                'cover_image' => '/products/server-dell-r760xs.png',
+                'cover_image' => '/images/categories/server.webp',
                 'sub_types_summary' => [
                     'Rack Server Enterprise (1U/2U)',
                     'Tower Server Xeon',
@@ -103,7 +103,7 @@ class CatalogSeeder extends Seeder
                 'subtitle' => 'Workstation Xeon/RTX, All-in-One PC, Desktop SFF & Notebook',
                 'description' => 'Perangkat komputasi kerja mulai dari workstation bersertifikasi ISV untuk pemodelan teknik, komputer meja All-in-One hemat ruang, PC desktop SFF, hingga laptop operasional.',
                 'theme' => 'gold',
-                'cover_image' => '/products/workstation-lenovo-p7.jpeg',
+                'cover_image' => '/images/categories/pc-workstation.webp',
                 'sub_types_summary' => [
                     'Workstation Performa Tinggi',
                     'All-in-One (AIO) PC 21.5"-24"',
@@ -133,7 +133,7 @@ class CatalogSeeder extends Seeder
                 'subtitle' => 'Smart-UPS Rackmount, Online UPS 20-30kVA & Line Interactive',
                 'description' => 'Sistem cadangan daya tanpa jeda (Uninterruptible Power Supply) gelombang sinus murni untuk melindungi server, jaringan, dan perangkat laboratorium dari gangguan listrik.',
                 'theme' => 'charcoal',
-                'cover_image' => '/products/ups-apc-smc3000i.jpeg',
+                'cover_image' => '/images/categories/ups.webp',
                 'sub_types_summary' => [
                     'UPS Online Kapasitas Besar (20 sampai 30kVA)',
                     'UPS Rackmount Server (2U)',
@@ -162,7 +162,7 @@ class CatalogSeeder extends Seeder
                 'subtitle' => 'Monitor Medis 8MP, Video Wall 3×3, Interactive Board 86" & TV',
                 'description' => 'Layar visual resolusi tinggi untuk ruang kendali, radiologi diagnostik DICOM, papan tulis interaktif ruang rapat, digital signage informasi publik, serta smart TV komersial.',
                 'theme' => 'bronze',
-                'cover_image' => '/products/monitor-lg-32hl512d.jpeg',
+                'cover_image' => '/images/categories/monitor-display.webp',
                 'sub_types_summary' => [
                     'Monitor Diagnostik Resolusi Tinggi',
                     'Sistem Video Wall 2×2 & 3×3',
@@ -193,7 +193,7 @@ class CatalogSeeder extends Seeder
                 'subtitle' => 'Managed PoE Switch, Access Point, Router, SFP+ & Fiber Optik',
                 'description' => 'Perangkat konektivitas jaringan korporat mencakup switch PoE terkelola Layer 2+, router core, access point Wi-Fi 6 indoor/outdoor, modul transceiver SFP+, dan kabel fiber optik.',
                 'theme' => 'slate',
-                'cover_image' => '/images/card-server-storage.jpg',
+                'cover_image' => '/images/categories/jaringan.webp',
                 'sub_types_summary' => [
                     'Network Switch & Core Router',
                     'Access Point Wi-Fi 6 Indoor/Outdoor',
@@ -212,7 +212,7 @@ class CatalogSeeder extends Seeder
                 'subtitle' => 'Conference Mic, Mixer, Power Amplifier, Speaker & Soundcard',
                 'description' => 'Perangkat tata suara aula dan ruang rapat resmi yang meliputi mikrofon delegasi/chairman, power amplifier multi-kanal, ceiling speaker, line array, mixer, serta soundcard.',
                 'theme' => 'gold',
-                'cover_image' => '/products/behringer-um2.png',
+                'cover_image' => '/images/categories/audio-sound.webp',
                 'sub_types_summary' => [
                     'Sistem Konferensi & Mikrofon Rapat',
                     'Speaker Aula, Ceiling & Soundbar',
@@ -232,7 +232,7 @@ class CatalogSeeder extends Seeder
                 'subtitle' => 'Scanner Dokumen A4, Printer Ink Tank A3/A4, LaserJet & Thermal',
                 'description' => 'Peralatan pencetakan dan digitalisasi arsip mulai dari document scanner dupleks cepat, printer multifungsi A3/A4, printer dot matrix rangkap, hingga barcode scanner.',
                 'theme' => 'crimson',
-                'cover_image' => '/images/card-workstation-pc.jpg',
+                'cover_image' => '/images/categories/printer-scanner.webp',
                 'sub_types_summary' => [
                     'Scanner Dokumen Kecepatan Tinggi',
                     'Printer Ink Tank & LaserJet Kantor',
@@ -252,7 +252,7 @@ class CatalogSeeder extends Seeder
                 'subtitle' => 'IP Phone Gigabit, IP-PBX Appliance, Kiosk Anjungan & Akses Wajah',
                 'description' => 'Sistem telekomunikasi kantor berbasis SIP/VoIP, mesin anjungan pelayanan mandiri layar sentuh (kiosk antrian), serta terminal pengenalan wajah dan sidik jari.',
                 'theme' => 'navy',
-                'cover_image' => '/images/card-commercial-display-render.jpg',
+                'cover_image' => '/images/categories/telepon-ip.webp',
                 'sub_types_summary' => [
                     'Telepon IP & Server IP-PBX',
                     'Kiosk Touchscreen & Mesin Antrian',
@@ -271,7 +271,7 @@ class CatalogSeeder extends Seeder
                 'subtitle' => 'Synology DiskStation NAS, SSD Eksternal 2TB, HDD 5TB & Periferal',
                 'description' => 'Solusi penyimpanan cadangan data terpusat (NAS), solid-state drive portabel berkecepatan tinggi, hard drive eksternal, kartu memori, serta periferal input komputer.',
                 'theme' => 'charcoal',
-                'cover_image' => '/images/ups-smart-online.jpg',
+                'cover_image' => '/images/categories/storage-nas.webp',
                 'sub_types_summary' => [
                     'NAS (Network Attached Storage)',
                     'SSD Portabel & Hardisk Eksternal',
@@ -290,7 +290,7 @@ class CatalogSeeder extends Seeder
                 'subtitle' => 'Laser Projector 8000 Lumens, Proyektor Rapat, Wall & Tripod Screen',
                 'description' => 'Perangkat proyeksi visual auditorium dan ruang sidang mulai dari proyektor laser 8000 lumens hingga layar proyektor gantung (wallscreen) dan tripod portabel.',
                 'theme' => 'bronze',
-                'cover_image' => '/images/card-commercial-display-render.jpg',
+                'cover_image' => '/images/categories/proyektor.webp',
                 'sub_types_summary' => [
                     'Proyektor Laser & Ruang Rapat',
                     'Layar Proyektor Wallscreen & Tripod',
@@ -307,7 +307,7 @@ class CatalogSeeder extends Seeder
                 'subtitle' => 'Kulkas Farmasi Lab, AC Split/Inverter 1-2 PK, Air Cooler & Dispenser',
                 'description' => 'Pengatur suhu ruangan kerja dan penyimpanan khusus yang mencakup refrigerator farmasi berstandar klinis, AC split inverter/standar, evaporative air cooler, dan dispenser.',
                 'theme' => 'slate',
-                'cover_image' => '/products/rak-display-obat.png',
+                'cover_image' => '/images/categories/ac-pendingin.webp',
                 'sub_types_summary' => [
                     'AC Split & Inverter 1-2 PK',
                     'Kulkas Medis & Farmasi (Refrigerator)',
@@ -326,7 +326,7 @@ class CatalogSeeder extends Seeder
                 'subtitle' => 'Rak Stainless SUS 304, Rak Medium Duty, Close Rack 42U & Filing Cabinet',
                 'description' => 'Sistem penyimpanan fisik gudang, ruang server, dan ruang arsip meliputi rak stainless steel 4 susun, rak gudang beban menengah, kabinet server 42U, serta lemari arsip.',
                 'theme' => 'gold',
-                'cover_image' => '/products/rak-stainless-steel.png',
+                'cover_image' => '/images/categories/rak-lemari-arsip.webp',
                 'sub_types_summary' => [
                     'Rak Stainless Steel & Display Medis',
                     'Rak Gudang Medium Duty',
@@ -356,7 +356,7 @@ class CatalogSeeder extends Seeder
                 'subtitle' => 'Lemari Bahan Berbahaya B3, Light Meter, Multimeter, Clamp Meter & APAR',
                 'description' => 'Peralatan keselamatan kerja dan instrumen pengukuran teknis laboratorium meliputi lemari penyimpanan bahan berbahaya dan beracun (B3), lux meter, multimeter, dan APAR CO2.',
                 'theme' => 'crimson',
-                'cover_image' => '/products/lemari-penyimpanan-b3.png',
+                'cover_image' => '/images/categories/lemari-b3-lab.webp',
                 'sub_types_summary' => [
                     'Lemari Penyimpanan Bahan Berbahaya (B3)',
                     'Alat Ukur Listrik & Cahaya (Meter)',
@@ -386,7 +386,7 @@ class CatalogSeeder extends Seeder
                 'subtitle' => 'Kursi Direktur/Staf Ergonomis, Meja Kerja Jati/Kantor, Sofa & Blinds',
                 'description' => 'Furnitur penunjang ruang kerja instansi meliputi kursi kerja ergonomis sandaran tinggi/rendah, meja kerja kayu jati dan partisi, sofa ruang tunggu, serta tirai vertikal.',
                 'theme' => 'navy',
-                'cover_image' => '/products/rak-medium-duty.png',
+                'cover_image' => '/images/categories/kursi-meja.webp',
                 'sub_types_summary' => [
                     'Kursi Direktur & Manager',
                     'Kursi Kerja Staf & Tamu',
@@ -405,7 +405,7 @@ class CatalogSeeder extends Seeder
                 'subtitle' => 'Troli Linen/Barang, Tempat Sampah 240L, Vacuum Industri & Perkakas',
                 'description' => 'Sarana logistik rumah sakit/instansi, tempat sampah beroda kapasitas 240 liter, mesin penghisap debu wet/dry kapasitas besar, kompresor, hingga perkakas bengkel teknis.',
                 'theme' => 'charcoal',
-                'cover_image' => '/products/krisbow-pedal-240l.png',
+                'cover_image' => '/images/categories/troli-kebersihan.webp',
                 'sub_types_summary' => [
                     'Troli Linen & Troli Barang 300kg',
                     'Tempat Sampah Roda 240L & Vacuum',
