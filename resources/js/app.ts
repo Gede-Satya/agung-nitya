@@ -13,7 +13,7 @@ if (typeof window !== 'undefined' && !window.matchMedia('(prefers-reduced-motion
 }
 
 createInertiaApp({
-    title: (title) => `${title} - ${appName}`,
+    title: (title) => (!title ? appName : title.includes('Agung Wijaya Nitya') ? title : `${title} - ${appName}`),
     resolve: (name) =>
         resolvePageComponent(
             `./Pages/${name}.vue`,
