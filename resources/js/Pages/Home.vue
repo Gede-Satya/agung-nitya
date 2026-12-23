@@ -63,7 +63,19 @@ function closeRfq() {
   lenis?.start();
 }
 
+function handleHeroSettled(nextY: number) {
+  if (lenis) {
+    lenis.resize();
+    lenis.scrollTo(nextY, { immediate: true, force: true });
+  }
+}
+
 function handleNavigate(selector: string) {
+  if (selector !== '#hero') {
+    heroRef.value?.forceSettle();
+    lenis?.resize();
+  }
+
   const target = document.querySelector<HTMLElement>(selector);
   if (!target) return;
 
@@ -175,6 +187,7 @@ onUnmounted(() => {
         :reduced-motion="reducedMotion"
         @navigate="handleNavigate"
         @open-rfq="openRfq()"
+        @settled="handleHeroSettled"
       />
 
       <ProofSection />

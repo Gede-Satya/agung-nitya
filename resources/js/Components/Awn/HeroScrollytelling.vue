@@ -1,3 +1,8 @@
+<script lang="ts">
+// Persists across Inertia SPA navigations; resets on full page load / browser refresh.
+let hasPlayedHeroIntro = false;
+</script>
+
 <script setup lang="ts">
 import { computed, onMounted, onUnmounted, ref } from 'vue';
 import { makeSequence, type Sequence } from '@/lib/sequence';
@@ -7,9 +12,10 @@ const props = defineProps<{
   reducedMotion: boolean;
 }>();
 
-defineEmits<{
+const emit = defineEmits<{
   (e: 'navigate', target: string): void;
   (e: 'openRfq'): void;
+  (e: 'settled', nextScrollY: number): void;
 }>();
 
 const FRAME_COUNT = 192;
@@ -86,8 +92,9 @@ const portalEl = ref<HTMLElement | null>(null);
 const screenStageEl = ref<HTMLElement | null>(null);
 const sheenEl = ref<HTMLElement | null>(null);
 
-const introDone = ref(false);
-const cellsHidden = ref(false);
+const introDone = ref(hasPlayedHeroIntro);
+const isSettled = ref(hasPlayedHeroIntro);
+const cellsHidden = ref(hasPlayedHeroIntro);
 
 const copyALines = ['Dari spesifikasi', 'ke sistem siap pakai —'];
 
@@ -133,6 +140,7 @@ let revealStartTime = 0;
 let revealActive = false;
 let revealTotalDur = 0;
 let timers: number[] = [];
+let settleTimer: number | null = null;
 
 function clamp(v: number, min = 0, max = 1): number {
   return Math.max(min, Math.min(max, v));
@@ -297,11 +305,78 @@ function computeStageBMetrics(progress: number, cwCss: number, chCss: number, fr
 const copyAStyle = ref<{ opacity: string; filter: string }>({ opacity: '1', filter: 'blur(0px)' });
 const scrimDarkOpacity = ref(1);
 
+function applySettledDom() {
+  const portal = portalEl.value;
+  const stage = screenStageEl.value;
+  const sheen = sheenEl.value;
+
+  if (portal) {
+    portal.style.opacity = '1';
+    portal.style.filter = '';
+    portal.style.clipPath = 'none';
+    portal.classList.add('is-interactive');
+  }
+  if (stage) {
+    stage.style.transform = 'translate3d(0px, 0px, 0) scale(1)';
+  }
+  if (sheen) {
+    sheen.style.opacity = '0';
+  }
+  copyAStyle.value = { opacity: '0', filter: 'none' };
+  scrimDarkOpacity.value = 0;
+}
+
+function completeHeroIntro(preserveViewport = true) {
+  if (isSettled.value) return;
+
+  if (settleTimer !== null) {
+    window.clearTimeout(settleTimer);
+    settleTimer = null;
+  }
+  timers.forEach((id) => window.clearTimeout(id));
+  timers = [];
+  revealActive = false;
+
+  hasPlayedHeroIntro = true;
+  isSettled.value = true;
+  introDone.value = true;
+  cellsHidden.value = true;
+
+  seq?.dispose();
+  seq = null;
+
+  const el = heroEl.value;
+  const anchor = (el?.nextElementSibling as HTMLElement | null) ?? null;
+
+  if (preserveViewport && el && anchor) {
+    const topBefore = anchor.getBoundingClientRect().top;
+    el.classList.add('is-settled');
+    applySettledDom();
+    const topAfter = anchor.getBoundingClientRect().top;
+    const delta = topAfter - topBefore;
+    const nextY = Math.abs(delta) > 0.5 ? Math.max(0, window.scrollY + delta) : window.scrollY;
+    if (Math.abs(delta) > 0.5) {
+      window.scrollTo({ top: nextY, behavior: 'instant' as ScrollBehavior });
+    }
+    emit('settled', nextY);
+    return;
+  }
+
+  el?.classList.add('is-settled');
+  applySettledDom();
+  emit('settled', window.scrollY);
+}
+
 function resize() {
   vw = window.innerWidth;
   vh = window.innerHeight;
   dpr = Math.min(window.devicePixelRatio || 1, 2);
   isMobile = vw <= 820 || vh > vw;
+
+  if (isSettled.value) {
+    applySettledDom();
+    return;
+  }
 
   if (heroCv.value) {
     heroCv.value.width = Math.round(vw * dpr);
@@ -497,6 +572,8 @@ function updateCopyState(p: number) {
 }
 
 function tick(now: number) {
+  if (isSettled.value) return;
+
   if (revealActive) {
     drawCellsReveal(now);
   }
@@ -511,14 +588,14 @@ function tick(now: number) {
   const dt = lastFrameTime ? clamp((now - lastFrameTime) / 1000, 0.001, 0.05) : 0.016;
   lastFrameTime = now;
 
-  if (rect.bottom < -50 || rect.top > vh + 50) {
-    const target = rect.top > 0 ? 0 : 1;
-    if (Math.abs(pShow - target) > 0.001) {
-      pShow = target;
-      drawLaptopFrame(pShow);
-      updateCopyState(pShow);
-      updateLaptopPortal(pShow);
-    }
+  // Lock permanently once user has scrolled past the bottom of #hero
+  if (rect.bottom <= vh + 2) {
+    pShow = 1;
+    completeHeroIntro(true);
+    return;
+  }
+
+  if (rect.top > vh + 50) {
     return;
   }
 
@@ -533,10 +610,43 @@ function tick(now: number) {
   drawLaptopFrame(pShow);
   updateCopyState(pShow);
   updateLaptopPortal(pShow);
+
+  if (heroP >= 0.995 && pShow >= 0.985) {
+    if (settleTimer === null) {
+      settleTimer = window.setTimeout(() => {
+        settleTimer = null;
+        if (!isSettled.value && heroEl.value) {
+          const sr = heroEl.value.getBoundingClientRect();
+          const curP = clamp(-sr.top / Math.max(1, sr.height - vh));
+          if (curP >= 0.985) {
+            completeHeroIntro(true);
+          }
+        }
+      }, 120);
+    }
+  } else if (settleTimer !== null) {
+    window.clearTimeout(settleTimer);
+    settleTimer = null;
+  }
 }
 
 onMounted(() => {
+  if (hasPlayedHeroIntro) {
+    isSettled.value = true;
+    introDone.value = true;
+    cellsHidden.value = true;
+    heroEl.value?.classList.add('is-settled');
+    applySettledDom();
+    return;
+  }
+
+  if (props.reducedMotion) {
+    completeHeroIntro(false);
+    return;
+  }
+
   seq = makeSequence('/films/hero-seq', FRAME_COUNT, 2, 0, 1, (idx) => {
+    if (isSettled.value) return;
     if (Math.abs(idx - lastTargetIndex) <= 3) {
       drawLaptopFrame(pShow, true);
       updateLaptopPortal(pShow);
@@ -546,12 +656,6 @@ onMounted(() => {
   resize();
   updateCopyState(0);
   updateLaptopPortal(0);
-
-  if (props.reducedMotion) {
-    introDone.value = true;
-    cellsHidden.value = true;
-    return;
-  }
 
   const cols = isMobile ? 5 : 10;
   const colDur = 280;
@@ -581,29 +685,42 @@ onMounted(() => {
 });
 
 onUnmounted(() => {
+  if (settleTimer !== null) {
+    window.clearTimeout(settleTimer);
+    settleTimer = null;
+  }
   timers.forEach((id) => window.clearTimeout(id));
   timers = [];
   seq?.dispose();
   seq = null;
 });
 
-defineExpose({ tick, resize });
+function forceSettle() {
+  completeHeroIntro(false);
+}
+
+defineExpose({ tick, resize, forceSettle });
 </script>
 
 <template>
-  <section id="hero" ref="heroEl" class="awn-hero" :class="{ 'intro-done': introDone }">
+  <section
+    id="hero"
+    ref="heroEl"
+    class="awn-hero"
+    :class="{ 'intro-done': introDone, 'is-settled': isSettled }"
+  >
     <div class="stick">
-      <picture class="hero-poster" aria-hidden="true">
+      <picture v-if="!isSettled" class="hero-poster" aria-hidden="true">
         <source media="(max-width: 820px)" :srcset="POSTER_MOBILE" />
         <img :src="POSTER_DESKTOP" alt="" class="hero-poster" loading="eager" />
       </picture>
-      <canvas id="heroCv" ref="heroCv" aria-hidden="true"></canvas>
+      <canvas v-if="!isSettled" id="heroCv" ref="heroCv" aria-hidden="true"></canvas>
 
-      <div class="scrimL" :style="{ opacity: scrimDarkOpacity }" aria-hidden="true"></div>
-      <div class="scrim scrim-mob-dark" :style="{ opacity: scrimDarkOpacity }" aria-hidden="true"></div>
+      <div v-if="!isSettled" class="scrimL" :style="{ opacity: scrimDarkOpacity }" aria-hidden="true"></div>
+      <div v-if="!isSettled" class="scrim scrim-mob-dark" :style="{ opacity: scrimDarkOpacity }" aria-hidden="true"></div>
 
       <!-- Copy A (light text on dark opening laptop frame) -->
-      <div class="awn-hero-copy awn-hero-copyA" :style="copyAStyle">
+      <div v-if="!isSettled" class="awn-hero-copy awn-hero-copyA" :style="copyAStyle">
         <p class="awn-hero-lead fadeup">
           Solusi IT, rekayasa sistem, dan pengadaan perangkat keras untuk kebutuhan B2B dan B2G — terstruktur dari Badung, Bali.
         </p>

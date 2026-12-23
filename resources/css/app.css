@@ -544,6 +544,17 @@ body.awn-home-active {
   background: #0B1220;
 }
 
+.awn-hero.is-settled {
+  height: 100vh;
+  background: var(--sand);
+}
+
+.awn-hero.is-settled .stick {
+  position: relative;
+  height: 100vh;
+  background: var(--sand);
+}
+
 .awn-hero .hero-poster {
   position: absolute;
   inset: 0;
