@@ -5,6 +5,7 @@ let hasPlayedHeroIntro = false;
 
 <script setup lang="ts">
 import { computed, onMounted, onUnmounted, ref } from 'vue';
+import { Link } from '@inertiajs/vue3';
 import { makeSequence, type Sequence } from '@/lib/sequence';
 import { AWN_LOGO_IMAGE, PROJECTS } from './data';
 
@@ -15,7 +16,7 @@ const props = defineProps<{
 const emit = defineEmits<{
   (e: 'navigate', target: string): void;
   (e: 'openRfq'): void;
-  (e: 'settled', nextScrollY: number): void;
+  (e: 'settled', payload: { nextY: number; carryMomentum: boolean }): void;
 }>();
 
 const FRAME_COUNT = 192;
@@ -140,7 +141,6 @@ let revealStartTime = 0;
 let revealActive = false;
 let revealTotalDur = 0;
 let timers: number[] = [];
-let settleTimer: number | null = null;
 
 function clamp(v: number, min = 0, max = 1): number {
   return Math.max(min, Math.min(max, v));
@@ -326,13 +326,9 @@ function applySettledDom() {
   scrimDarkOpacity.value = 0;
 }
 
-function completeHeroIntro(preserveViewport = true) {
+function completeHeroIntro(preserveViewport = true, carryMomentum = false) {
   if (isSettled.value) return;
 
-  if (settleTimer !== null) {
-    window.clearTimeout(settleTimer);
-    settleTimer = null;
-  }
   timers.forEach((id) => window.clearTimeout(id));
   timers = [];
   revealActive = false;
@@ -346,25 +342,19 @@ function completeHeroIntro(preserveViewport = true) {
   seq = null;
 
   const el = heroEl.value;
-  const anchor = (el?.nextElementSibling as HTMLElement | null) ?? null;
-
-  if (preserveViewport && el && anchor) {
-    const topBefore = anchor.getBoundingClientRect().top;
-    el.classList.add('is-settled');
-    applySettledDom();
-    const topAfter = anchor.getBoundingClientRect().top;
-    const delta = topAfter - topBefore;
-    const nextY = Math.abs(delta) > 0.5 ? Math.max(0, window.scrollY + delta) : window.scrollY;
-    if (Math.abs(delta) > 0.5) {
-      window.scrollTo({ top: nextY, behavior: 'instant' as ScrollBehavior });
-    }
-    emit('settled', nextY);
-    return;
-  }
+  const prevScrollY = window.scrollY;
+  const prevHeight = el ? el.getBoundingClientRect().height : 0;
 
   el?.classList.add('is-settled');
   applySettledDom();
-  emit('settled', window.scrollY);
+
+  const nextHeight = el ? el.getBoundingClientRect().height : prevHeight;
+  const delta = preserveViewport ? nextHeight - prevHeight : 0;
+  const nextY = preserveViewport
+    ? Math.max(0, Math.round(prevScrollY + delta))
+    : Math.round(prevScrollY);
+
+  emit('settled', { nextY, carryMomentum });
 }
 
 function resize() {
@@ -588,10 +578,10 @@ function tick(now: number) {
   const dt = lastFrameTime ? clamp((now - lastFrameTime) / 1000, 0.001, 0.05) : 0.016;
   lastFrameTime = now;
 
-  // Lock permanently once user has scrolled past the bottom of #hero
-  if (rect.bottom <= vh + 2) {
+  // If #hero has already scrolled completely off-screen above the viewport, settle invisibly.
+  if (rect.bottom <= -24) {
     pShow = 1;
-    completeHeroIntro(true);
+    completeHeroIntro(true, true);
     return;
   }
 
@@ -602,8 +592,10 @@ function tick(now: number) {
   if (props.reducedMotion) {
     pShow = heroP;
   } else {
-    const factor = 1 - Math.exp(-5.5 * dt);
-    const step = clamp((heroP - pShow) * factor, -0.025, 0.025);
+    const maxStep = heroP >= 0.99 ? 0.045 : 0.025;
+    const rate = heroP >= 0.99 ? 9.0 : 5.5;
+    const factor = 1 - Math.exp(-rate * dt);
+    const step = clamp((heroP - pShow) * factor, -maxStep, maxStep);
     pShow = clamp(pShow + step);
   }
 
@@ -611,22 +603,9 @@ function tick(now: number) {
   updateCopyState(pShow);
   updateLaptopPortal(pShow);
 
-  if (heroP >= 0.995 && pShow >= 0.985) {
-    if (settleTimer === null) {
-      settleTimer = window.setTimeout(() => {
-        settleTimer = null;
-        if (!isSettled.value && heroEl.value) {
-          const sr = heroEl.value.getBoundingClientRect();
-          const curP = clamp(-sr.top / Math.max(1, sr.height - vh));
-          if (curP >= 0.985) {
-            completeHeroIntro(true);
-          }
-        }
-      }, 120);
-    }
-  } else if (settleTimer !== null) {
-    window.clearTimeout(settleTimer);
-    settleTimer = null;
+  if (heroP >= 0.995 && pShow >= 0.96) {
+    pShow = 1;
+    completeHeroIntro(true, true);
   }
 }
 
@@ -641,7 +620,7 @@ onMounted(() => {
   }
 
   if (props.reducedMotion) {
-    completeHeroIntro(false);
+    completeHeroIntro(false, false);
     return;
   }
 
@@ -685,10 +664,6 @@ onMounted(() => {
 });
 
 onUnmounted(() => {
-  if (settleTimer !== null) {
-    window.clearTimeout(settleTimer);
-    settleTimer = null;
-  }
   timers.forEach((id) => window.clearTimeout(id));
   timers = [];
   seq?.dispose();
@@ -696,7 +671,7 @@ onUnmounted(() => {
 });
 
 function forceSettle() {
-  completeHeroIntro(false);
+  completeHeroIntro(true, false);
 }
 
 defineExpose({ tick, resize, forceSettle });
@@ -769,13 +744,9 @@ defineExpose({ tick, resize, forceSettle });
               <button type="button" class="awn-btn-dark" @click="$emit('openRfq')">
                 Minta Penawaran
               </button>
-              <a
-                href="#gallery"
-                class="awn-link-grey"
-                @click.prevent="$emit('navigate', '#gallery')"
-              >
+              <Link href="/katalog" class="awn-link-grey">
                 Lihat Katalog
-              </a>
+              </Link>
             </div>
           </div>
 

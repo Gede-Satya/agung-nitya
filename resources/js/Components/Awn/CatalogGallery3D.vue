@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import { onMounted, onUnmounted, reactive, ref } from 'vue';
+import { Link } from '@inertiajs/vue3';
 import SvgArtworks from './SvgArtworks.vue';
 import { PROJECTS } from './data';
 
@@ -199,13 +200,18 @@ defineExpose({ tick, resize });
             <div class="eyebrow">Kanal / Layanan</div>
             <div class="val">{{ project.channelLabel }}</div>
             <p>{{ project.description }}</p>
-            <button
-              type="button"
-              class="rfq-trigger"
-              @click="emit('openRfq', project.categoryValue)"
-            >
-              Ajukan RFQ →
-            </button>
+            <div class="slide-actions">
+              <button
+                type="button"
+                class="rfq-trigger"
+                @click="emit('openRfq', project.categoryValue)"
+              >
+                Ajukan RFQ →
+              </button>
+              <Link href="/katalog" class="catalog-link">
+                Lihat Semua Katalog
+              </Link>
+            </div>
           </div>
 
           <div

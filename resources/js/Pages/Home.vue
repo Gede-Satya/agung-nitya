@@ -63,17 +63,34 @@ function closeRfq() {
   lenis?.start();
 }
 
-function handleHeroSettled(nextY: number) {
+function handleHeroSettled(payload: { nextY: number; carryMomentum: boolean }) {
+  const { nextY, carryMomentum } = payload;
+
   if (lenis) {
+    const remaining = carryMomentum
+      ? Math.max(0, lenis.targetScroll - lenis.animatedScroll)
+      : 0;
+
+    // Stop Lenis first to kill any running animate tween before adjusting native scroll
+    lenis.stop();
+    window.scrollTo({ top: nextY, behavior: 'instant' as ScrollBehavior });
     lenis.resize();
-    lenis.scrollTo(nextY, { immediate: true, force: true });
+    lenis.start();
+
+    if (remaining > 16) {
+      lenis.scrollTo(nextY + remaining, {
+        duration: Math.min(0.85, Math.max(0.35, remaining / 900)),
+      });
+    }
+    return;
   }
+
+  window.scrollTo({ top: nextY, behavior: 'instant' as ScrollBehavior });
 }
 
 function handleNavigate(selector: string) {
   if (selector !== '#hero') {
     heroRef.value?.forceSettle();
-    lenis?.resize();
   }
 
   const target = document.querySelector<HTMLElement>(selector);
@@ -149,6 +166,25 @@ onMounted(() => {
   window.addEventListener('keydown', handleKeydown);
 
   handleResize();
+
+  const rawHash = window.location.hash;
+  const targetSelector = rawHash === '#kontak' ? '#band' : rawHash;
+  if (targetSelector && targetSelector !== '#hero') {
+    const target = document.querySelector<HTMLElement>(targetSelector);
+    if (target) {
+      heroRef.value?.forceSettle();
+      const targetTop = Math.max(0, Math.round(target.getBoundingClientRect().top + window.scrollY));
+      if (lenis) {
+        lenis.stop();
+        window.scrollTo({ top: targetTop, behavior: 'instant' as ScrollBehavior });
+        lenis.resize();
+        lenis.start();
+      } else {
+        window.scrollTo({ top: targetTop, behavior: 'instant' as ScrollBehavior });
+      }
+    }
+  }
+
   rafId = requestAnimationFrame(frame);
 });
 

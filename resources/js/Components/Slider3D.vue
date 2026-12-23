@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { ref, onMounted, onBeforeUnmount, computed } from "vue";
+import { ref, onMounted, onBeforeUnmount, computed, watch, nextTick } from "vue";
 import { router } from "@inertiajs/vue3";
 
 export interface CategoryItem {
@@ -10,16 +10,20 @@ export interface CategoryItem {
   title: string;
   subtitle: string | null;
   description: string | null;
-  theme: string;
+  theme?: string;
   cover_image: string | null;
-  icon_svg: string | null;
+  icon_svg?: string | null;
   sub_types_summary: string[] | null;
-  order_num: number;
+  order_num?: number;
   products?: any[];
 }
 
 const props = defineProps<{
   categories: CategoryItem[];
+}>();
+
+const emit = defineEmits<{
+  (e: "active-change", category: CategoryItem, index: number): void;
 }>();
 
 const wrapperRef = ref<HTMLElement | null>(null);
@@ -28,7 +32,9 @@ const trackRef = ref<HTMLElement | null>(null);
 const activeIndex = ref(0);
 
 const N = computed(() => props.categories.length);
-const angleStep = computed(() => 360 / (N.value || 16));
+const isRing = computed(() => N.value >= 6);
+const effectiveSlots = computed(() => (isRing.value ? N.value : 14));
+const angleStep = computed(() => 360 / effectiveSlots.value);
 
 let currentAngle = 0;
 let targetAngle = 0;
@@ -63,8 +69,21 @@ function getViewportMetrics(): {
 
 function getRadius(): number {
   const { cardW, gap } = getViewportMetrics();
-  const count = Math.max(6, N.value || 16);
+  const count = effectiveSlots.value;
   return Math.round((cardW + gap) / (2 * Math.tan(Math.PI / count)));
+}
+
+function getCardBaseAngle(index: number): number {
+  if (isRing.value) {
+    return index * angleStep.value;
+  }
+  return (index - (N.value - 1) / 2) * angleStep.value;
+}
+
+function clampArcAngle(angle: number): number {
+  if (isRing.value) return angle;
+  const maxAngle = ((Math.max(1, N.value) - 1) / 2) * angleStep.value;
+  return Math.max(-maxAngle, Math.min(maxAngle, angle));
 }
 
 function normalizeAngle(a: number): number {
@@ -74,7 +93,7 @@ function normalizeAngle(a: number): number {
 }
 
 function renderCylinder(force = false) {
-  if (!trackRef.value) return;
+  if (!trackRef.value || !N.value) return;
   const w = typeof window === "undefined" ? 1280 : window.innerWidth;
   if (
     !force &&
@@ -102,9 +121,9 @@ function renderCylinder(force = false) {
 
   for (let i = 0; i < cards.length; i++) {
     const card = cards[i] as HTMLElement;
-    const cardAngle = i * step;
+    const cardAngle = getCardBaseAngle(i);
     const rawTheta = (cardAngle + currentAngle) % 360;
-    const theta = ((rawTheta + 540) % 360) - 180;
+    const theta = isRing.value ? ((rawTheta + 540) % 360) - 180 : cardAngle + currentAngle;
     const absTheta = Math.abs(theta);
 
     if (absTheta > 82) {
@@ -131,9 +150,23 @@ function renderCylinder(force = false) {
     }
   }
 
-  const norm = normalizeAngle(-currentAngle);
-  const rawIdx = Math.round(norm / step) % N.value;
-  activeIndex.value = (rawIdx + N.value) % N.value;
+  let nextIdx = 0;
+  if (isRing.value) {
+    const norm = normalizeAngle(-currentAngle);
+    const rawIdx = Math.round(norm / step) % N.value;
+    nextIdx = (rawIdx + N.value) % N.value;
+  } else {
+    nextIdx = Math.max(
+      0,
+      Math.min(N.value - 1, Math.round(-currentAngle / step + (N.value - 1) / 2)),
+    );
+  }
+
+  const changed = nextIdx !== activeIndex.value;
+  activeIndex.value = nextIdx;
+  if ((changed || force) && props.categories[nextIdx]) {
+    emit("active-change", props.categories[nextIdx], nextIdx);
+  }
 }
 
 function animate(now = performance.now()) {
@@ -141,24 +174,24 @@ function animate(now = performance.now()) {
   lastAnimTime = now;
 
   if (isDragging) {
-    currentAngle += velocity;
+    currentAngle = clampArcAngle(currentAngle + velocity);
     velocity *= 0.88;
     targetAngle = currentAngle;
   } else if (isStepping) {
     const diff = targetAngle - currentAngle;
     if (Math.abs(diff) > 0.02) {
-      currentAngle += diff * 0.14;
+      currentAngle = clampArcAngle(currentAngle + diff * 0.14);
     } else {
-      currentAngle = targetAngle;
+      currentAngle = clampArcAngle(targetAngle);
       isStepping = false;
     }
   } else if (Math.abs(velocity) > 0.01) {
-    currentAngle += velocity;
+    currentAngle = clampArcAngle(currentAngle + velocity);
     velocity *= 0.92;
     targetAngle = currentAngle;
   } else {
     velocity = 0;
-    if (!isHovered && !isFocused && !prefersReduced) {
+    if (isRing.value && !isHovered && !isFocused && !prefersReduced) {
       currentAngle -= 5.5 * dt;
       targetAngle = currentAngle;
     }
@@ -211,7 +244,7 @@ function onPointerMove(e: PointerEvent) {
   }
 
   const factor = 360 / (getRadius() * 2 * Math.PI);
-  currentAngle += deltaX * factor * 1.15;
+  currentAngle = clampArcAngle(currentAngle + deltaX * factor * 1.15);
   velocity = deltaX * factor * 0.45;
   targetAngle = currentAngle;
 }
@@ -225,17 +258,43 @@ function onPointerUp() {
   }, 50);
 }
 
+function rotateToIndex(index: number) {
+  if (!N.value) return;
+  const clampedIdx = Math.max(0, Math.min(N.value - 1, index));
+  velocity = 0;
+  isStepping = true;
+
+  if (!isRing.value) {
+    targetAngle = clampArcAngle(-getCardBaseAngle(clampedIdx));
+    return;
+  }
+
+  const targetBase = -clampedIdx * angleStep.value;
+  const diff = (((targetBase - currentAngle) % 360) + 540) % 360 - 180;
+  targetAngle = currentAngle + diff;
+}
+
+function stepPrev() {
+  if (!N.value) return;
+  velocity = 0;
+  isStepping = true;
+  targetAngle = clampArcAngle(targetAngle + angleStep.value);
+}
+
+function stepNext() {
+  if (!N.value) return;
+  velocity = 0;
+  isStepping = true;
+  targetAngle = clampArcAngle(targetAngle - angleStep.value);
+}
+
 function onStageKeyDown(e: KeyboardEvent) {
   if (e.key === "ArrowLeft") {
     e.preventDefault();
-    velocity = 0;
-    isStepping = true;
-    targetAngle += angleStep.value;
+    stepPrev();
   } else if (e.key === "ArrowRight") {
     e.preventDefault();
-    velocity = 0;
-    isStepping = true;
-    targetAngle -= angleStep.value;
+    stepNext();
   }
 }
 
@@ -257,6 +316,19 @@ function onResize() {
   renderCylinder(true);
 }
 
+watch(
+  () => props.categories.map((c) => c.id).join(","),
+  () => {
+    currentAngle = 0;
+    targetAngle = 0;
+    velocity = 0;
+    isStepping = false;
+    activeIndex.value = 0;
+    lastRenderedAngle = Number.NaN;
+    nextTick(() => renderCylinder(true));
+  },
+);
+
 onMounted(() => {
   prefersReduced = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
   renderCylinder(true);
@@ -274,6 +346,8 @@ onBeforeUnmount(() => {
   window.removeEventListener("pointerup", onPointerUp);
   window.removeEventListener("pointercancel", onPointerUp);
 });
+
+defineExpose({ rotateToIndex, stepPrev, stepNext });
 </script>
 
 <template>
@@ -289,6 +363,32 @@ onBeforeUnmount(() => {
     @focusout="onFocusOut"
     @keydown="onStageKeyDown"
   >
+    <button
+      v-if="categories.length > 1"
+      type="button"
+      aria-label="Kategori sebelumnya"
+      class="absolute left-3 sm:left-6 top-1/2 -translate-y-1/2 z-20 w-11 h-11 rounded-full border border-white/20 bg-[#0B1220]/80 text-[#F1F5F9] hover:border-[#3B82F6] hover:bg-[#0F1A2E] flex items-center justify-center transition-colors cursor-pointer focus:outline-none focus-visible:ring-2 focus-visible:ring-[#3B82F6] focus-visible:ring-offset-2 focus-visible:ring-offset-[#0B1220]"
+      @pointerdown.stop
+      @click.stop="stepPrev"
+    >
+      <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+        <polyline points="15 18 9 12 15 6" />
+      </svg>
+    </button>
+
+    <button
+      v-if="categories.length > 1"
+      type="button"
+      aria-label="Kategori berikutnya"
+      class="absolute right-3 sm:right-6 top-1/2 -translate-y-1/2 z-20 w-11 h-11 rounded-full border border-white/20 bg-[#0B1220]/80 text-[#F1F5F9] hover:border-[#3B82F6] hover:bg-[#0F1A2E] flex items-center justify-center transition-colors cursor-pointer focus:outline-none focus-visible:ring-2 focus-visible:ring-[#3B82F6] focus-visible:ring-offset-2 focus-visible:ring-offset-[#0B1220]"
+      @pointerdown.stop
+      @click.stop="stepNext"
+    >
+      <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+        <polyline points="9 18 15 12 9 6" />
+      </svg>
+    </button>
+
     <!-- Single-camera 3D Concave Cylindrical Gallery Stage -->
     <div
       ref="stageRef"
@@ -320,7 +420,8 @@ onBeforeUnmount(() => {
             :src="cat.cover_image"
             alt=""
             draggable="false"
-            loading="lazy"
+            loading="eager"
+            decoding="async"
             class="absolute inset-0 w-full h-full object-cover object-center transition-transform duration-500 ease-[cubic-bezier(0.22,1,0.36,1)] group-hover:scale-105 motion-reduce:transform-none pointer-events-none select-none"
           />
           <div

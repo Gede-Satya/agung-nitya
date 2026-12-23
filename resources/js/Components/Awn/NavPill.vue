@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { Link } from '@inertiajs/vue3';
 import { AWN_LOGO_IMAGE } from './data';
 
 defineEmits<{
@@ -26,7 +27,7 @@ defineEmits<{
 
     <a href="#process" class="awn-nav-link" @click.prevent="$emit('navigate', '#process')">Proses</a>
     <a href="#proof" class="awn-nav-link" @click.prevent="$emit('navigate', '#proof')">Layanan</a>
-    <a href="#gallery" class="awn-nav-link" @click.prevent="$emit('navigate', '#gallery')">Katalog</a>
+    <Link href="/katalog" class="awn-nav-link">Katalog</Link>
     <a href="#band" class="awn-nav-link" @click.prevent="$emit('navigate', '#band')">Kontak</a>
 
     <button type="button" class="awn-nav-cta" @click="$emit('openRfq')">
